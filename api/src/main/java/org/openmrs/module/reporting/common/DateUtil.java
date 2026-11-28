@@ -20,8 +20,8 @@ import java.text.DateFormat;
 import java.text.ParseException;
 import java.text.SimpleDateFormat;
 import java.time.Instant;
-import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.time.ZonedDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.Calendar;
 import java.util.Date;
@@ -297,15 +297,15 @@ public class DateUtil {
      * @return the days between two dates
      */
     public static int getDaysBetween(Date fromDate, Date toDate) {
-        return Math.toIntExact(ChronoUnit.DAYS.between(toLocalDateTime(fromDate != null ? fromDate : new Date()),
-                toLocalDateTime(toDate)));
+        return Math.toIntExact(ChronoUnit.DAYS.between(toZonedDateTime(fromDate != null ? fromDate : new Date()),
+                toZonedDateTime(toDate)));
     }
 
     /**
      * @return the date as a date and time in the JVM's time zone
      */
-    static LocalDateTime toLocalDateTime(Date date) {
-        return LocalDateTime.ofInstant(Instant.ofEpochMilli(date.getTime()), ZoneId.systemDefault());
+    public static ZonedDateTime toZonedDateTime(Date date) {
+        return ZonedDateTime.ofInstant(Instant.ofEpochMilli(date.getTime()), ZoneId.systemDefault());
     }
 	
 	/**

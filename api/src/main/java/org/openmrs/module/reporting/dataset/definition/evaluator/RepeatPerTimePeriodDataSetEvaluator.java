@@ -24,8 +24,6 @@ import org.openmrs.module.reporting.evaluation.parameter.Mapped;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import java.time.Duration;
-import java.time.Instant;
-import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.util.Date;
 import java.util.HashMap;
@@ -57,8 +55,14 @@ public class RepeatPerTimePeriodDataSetEvaluator implements DataSetEvaluator {
             throw new IllegalArgumentException("repeatPerTimePeriod is required");
         }
 
-        ZonedDateTime thisPeriodStart = toZonedDateTime((Date) evalContext.getParameterValue("startDate"));
-        ZonedDateTime end = toZonedDateTime(DateUtil.getEndOfDayIfTimeExcluded((Date) evalContext.getParameterValue("endDate")));
+        Date startDate = (Date) evalContext.getParameterValue("startDate");
+        Date endDate = (Date) evalContext.getParameterValue("endDate");
+        if (startDate == null || endDate == null) {
+            throw new IllegalArgumentException("startDate and endDate are required");
+        }
+
+        ZonedDateTime thisPeriodStart = DateUtil.toZonedDateTime(startDate);
+        ZonedDateTime end = DateUtil.toZonedDateTime(DateUtil.getEndOfDayIfTimeExcluded(endDate));
 
         while (thisPeriodStart.isBefore(end)) {
             // a local time that comes twice takes its earlier instant, as Joda-Time's DateTime.plus did
@@ -95,10 +99,6 @@ public class RepeatPerTimePeriodDataSetEvaluator implements DataSetEvaluator {
         }
 
         return dataSetDefinitionService.evaluate(delegate, evalContext);
-    }
-
-    private static ZonedDateTime toZonedDateTime(Date date) {
-        return ZonedDateTime.ofInstant(Instant.ofEpochMilli(date.getTime()), ZoneId.systemDefault());
     }
 
 }

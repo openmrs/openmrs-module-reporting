@@ -151,7 +151,7 @@ public class Age {
 	 */
 	private static LocalDateTime startOfDay(Date date) {
 		ZoneId zone = ZoneId.systemDefault();
-		return DateUtil.toLocalDateTime(date).toLocalDate().atStartOfDay(zone).toLocalDateTime();
+		return DateUtil.toZonedDateTime(date).toLocalDate().atStartOfDay(zone).toLocalDateTime();
 	}
 
 	/**

@@ -32,6 +32,8 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.TimeZone;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
@@ -108,6 +110,23 @@ public class RepeatPerTimePeriodDataSetEvaluatorTest extends AuthenticatedUserTe
                     && actualDelegate.getIterations().equals(expectedDelegate.getIterations());
             }
         }), eq(context));
+    }
+
+    @Test
+    public void testEvaluateRequiresAStartDateAndAnEndDate() throws Exception {
+        RepeatPerTimePeriodDataSetDefinition dsd = new RepeatPerTimePeriodDataSetDefinition();
+        dsd.setBaseDefinition(Mapped.mapStraightThrough(new SqlDataSetDefinition()));
+        dsd.setRepeatPerTimePeriod(TimePeriod.DAILY);
+
+        EvaluationContext withoutEndDate = new EvaluationContext();
+        withoutEndDate.addParameterValue("startDate", DateUtil.parseYmd("2013-12-01"));
+        IllegalArgumentException e = assertThrows(IllegalArgumentException.class, () -> evaluator.evaluate(dsd, withoutEndDate));
+        assertEquals("startDate and endDate are required", e.getMessage());
+
+        EvaluationContext withoutStartDate = new EvaluationContext();
+        withoutStartDate.addParameterValue("endDate", DateUtil.parseYmd("2013-12-01"));
+        e = assertThrows(IllegalArgumentException.class, () -> evaluator.evaluate(dsd, withoutStartDate));
+        assertEquals("startDate and endDate are required", e.getMessage());
     }
 
     @Test
