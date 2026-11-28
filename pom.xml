@@ -46,6 +46,7 @@
 		<quartzVersion>2.1.1</quartzVersion>
 		<poiVersion>3.12</poiVersion>
 		<handlebarsVersion>4.5.5</handlebarsVersion>
+		<jodaTimeVersion>2.15.0</jodaTimeVersion>
 		<openhtmltopdfVersion>1.0.10</openhtmltopdfVersion>
 		<zxingVersion>3.5.3</zxingVersion>
 		<openmrsTestutilsVersion>1.7.0</openmrsTestutilsVersion>
@@ -117,10 +118,12 @@
 			</exclusions>
 		</dependency>
 
+        <!-- only the tests still use Joda-Time, which core no longer provides -->
         <dependency>
             <groupId>joda-time</groupId>
             <artifactId>joda-time</artifactId>
-            <scope>provided</scope>
+            <version>${jodaTimeVersion}</version>
+            <scope>test</scope>
         </dependency>
 
         <dependency>

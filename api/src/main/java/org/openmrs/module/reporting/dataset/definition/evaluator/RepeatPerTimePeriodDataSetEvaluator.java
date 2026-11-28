@@ -9,8 +9,6 @@
  */
 package org.openmrs.module.reporting.dataset.definition.evaluator;
 
-import org.joda.time.DateTime;
-import org.joda.time.Duration;
 import org.openmrs.annotation.Handler;
 import org.openmrs.module.reporting.common.DateUtil;
 import org.openmrs.module.reporting.common.TimePeriod;
@@ -25,6 +23,8 @@ import org.openmrs.module.reporting.evaluation.EvaluationUtil;
 import org.openmrs.module.reporting.evaluation.parameter.Mapped;
 import org.springframework.beans.factory.annotation.Autowired;
 
+import java.time.Duration;
+import java.time.ZonedDateTime;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.Map;
@@ -55,23 +55,30 @@ public class RepeatPerTimePeriodDataSetEvaluator implements DataSetEvaluator {
             throw new IllegalArgumentException("repeatPerTimePeriod is required");
         }
 
-        DateTime thisPeriodStart = new DateTime(((Date) evalContext.getParameterValue("startDate")).getTime());
-        DateTime end = new DateTime(DateUtil.getEndOfDayIfTimeExcluded((Date) evalContext.getParameterValue("endDate")).getTime());
+        Date startDate = (Date) evalContext.getParameterValue("startDate");
+        Date endDate = (Date) evalContext.getParameterValue("endDate");
+        if (startDate == null || endDate == null) {
+            throw new IllegalArgumentException("startDate and endDate are required");
+        }
+
+        ZonedDateTime thisPeriodStart = DateUtil.toZonedDateTime(startDate);
+        ZonedDateTime end = DateUtil.toZonedDateTime(DateUtil.getEndOfDayIfTimeExcluded(endDate));
 
         while (thisPeriodStart.isBefore(end)) {
-            DateTime nextPeriodStart = thisPeriodStart.plus(period.getJodaPeriod());
+            // a local time that comes twice takes its earlier instant, as Joda-Time's DateTime.plus did
+            ZonedDateTime nextPeriodStart = thisPeriodStart.plus(period.getPeriod()).withEarlierOffsetAtOverlap();
             boolean lastIteration = !nextPeriodStart.isBefore(end); // i.e. nextPeriodStart >= end
-            DateTime thisPeriodEnd;
+            ZonedDateTime thisPeriodEnd;
             if (lastIteration) {
                 thisPeriodEnd = end;
             }
             else {
-                thisPeriodEnd = nextPeriodStart.minus(Duration.millis(1));
+                thisPeriodEnd = nextPeriodStart.minus(Duration.ofMillis(1));
             }
 
             Map<String, Object> startAndEndDate = new HashMap<String, Object>();
-            startAndEndDate.put("startDate", thisPeriodStart.toDate());
-            startAndEndDate.put("endDate", thisPeriodEnd.toDate());
+            startAndEndDate.put("startDate", Date.from(thisPeriodStart.toInstant()));
+            startAndEndDate.put("endDate", Date.from(thisPeriodEnd.toInstant()));
             Map<String, Object> iteration = new HashMap<String, Object>();
             for (Map.Entry<String, Object> entry : baseMappedDef.getParameterMappings().entrySet()) {
                 String iterationParamName = entry.getKey();

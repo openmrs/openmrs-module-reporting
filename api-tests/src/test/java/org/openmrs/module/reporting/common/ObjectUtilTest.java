@@ -28,6 +28,7 @@ import org.openmrs.module.reporting.ReportingConstants;
 import org.openmrs.module.reporting.ReportingModuleActivator;
 import org.openmrs.test.jupiter.BaseModuleContextSensitiveTest;
 import org.openmrs.test.Verifies;
+import org.openmrs.util.PrivilegeConstants;
 
 import java.util.Arrays;
 import java.util.Date;
@@ -383,7 +384,8 @@ public class ObjectUtilTest extends BaseModuleContextSensitiveTest {
 		public void run() {
 			try {
 				Context.openSession();
-				Context.authenticate("admin", "test");
+				// a proxy privilege, since a login as admin here would wait on the test's own transaction until it timed out
+				Context.addProxyPrivilege(PrivilegeConstants.GET_CONCEPTS);
 				cd4 = Context.getConceptService().getConcept(conceptId);
 			}
 			finally {
