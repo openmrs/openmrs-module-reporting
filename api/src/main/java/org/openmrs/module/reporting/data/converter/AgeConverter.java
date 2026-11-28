@@ -9,9 +9,8 @@
  */
 package org.openmrs.module.reporting.data.converter;
 
-import org.joda.time.DateTime;
-import org.joda.time.Days;
 import org.openmrs.module.reporting.common.Age;
+import org.openmrs.module.reporting.common.DateUtil;
 import org.openmrs.module.reporting.common.ObjectUtil;
 
 import java.util.Date;
@@ -86,10 +85,9 @@ public class AgeConverter implements DataConverter {
         if (age.getBirthDate() == null) {
             return null;
         }
-        Days days = Days.daysBetween(
-                new DateTime(age.getBirthDate().getTime()),
-                new DateTime((age.getCurrentDate() == null ? new Date() : age.getCurrentDate()).getTime()));
-        return Math.round(10d * (days.getDays() / 365.25d)) / 10d;
+        int days = DateUtil.getDaysBetween(age.getBirthDate(),
+                age.getCurrentDate() == null ? new Date() : age.getCurrentDate());
+        return Math.round(10d * (days / 365.25d)) / 10d;
     }
 
     /**

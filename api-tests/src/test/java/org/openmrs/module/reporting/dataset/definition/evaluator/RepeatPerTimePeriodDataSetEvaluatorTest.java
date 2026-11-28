@@ -26,9 +26,11 @@ import org.openmrs.module.reporting.evaluation.parameter.Mapped;
 import org.openmrs.module.reporting.evaluation.parameter.Parameter;
 import org.openmrs.module.reporting.test.AuthenticatedUserTestHelper;
 
+import java.time.Instant;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.TimeZone;
 
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
@@ -246,5 +248,54 @@ public class RepeatPerTimePeriodDataSetEvaluatorTest extends AuthenticatedUserTe
                         && actualDelegate.getIterations().equals(expectedDelegate.getIterations());
             }
         }), eq(context));
+    }
+
+    @Test
+    public void testEvaluateTakesTheEarlierOfTwoLocalTimesAtAClockChange() throws Exception {
+        // in Beirut the clocks went back at midnight after October 15, 1988, so 23:08 that day came twice,
+        // and a year after 1987-10-15T21:08:47.610Z is the first of them
+        TimeZone saved = TimeZone.getDefault();
+        TimeZone.setDefault(TimeZone.getTimeZone("Asia/Beirut"));
+        try {
+            SqlDataSetDefinition baseDsd = new SqlDataSetDefinition();
+            baseDsd.addParameter(new Parameter("startDate", "Start Date", Date.class));
+            baseDsd.addParameter(new Parameter("endDate", "End Date", Date.class));
+
+            RepeatPerTimePeriodDataSetDefinition dsd = new RepeatPerTimePeriodDataSetDefinition();
+            dsd.addParameter(new Parameter("startDate", "Start Date", Date.class));
+            dsd.addParameter(new Parameter("endDate", "End Date", Date.class));
+            dsd.setBaseDefinition(Mapped.mapStraightThrough(baseDsd));
+            dsd.setRepeatPerTimePeriod(TimePeriod.YEARLY);
+
+            EvaluationContext context = new EvaluationContext();
+            context.addParameterValue("startDate", Date.from(Instant.parse("1987-10-15T21:08:47.610Z")));
+            context.addParameterValue("endDate", Date.from(Instant.parse("1989-02-24T06:42:08.979Z")));
+
+            evaluator.evaluate(dsd, context);
+
+            final MultiParameterDataSetDefinition expectedDelegate = new MultiParameterDataSetDefinition();
+            expectedDelegate.setBaseDefinition(baseDsd);
+
+            Map<String, Object> iteration = new HashMap<String, Object>();
+            iteration.put("startDate", Date.from(Instant.parse("1987-10-15T21:08:47.610Z")));
+            iteration.put("endDate", Date.from(Instant.parse("1988-10-15T20:08:47.609Z")));
+            expectedDelegate.addIteration(iteration);
+
+            iteration = new HashMap<String, Object>();
+            iteration.put("startDate", Date.from(Instant.parse("1988-10-15T20:08:47.610Z")));
+            iteration.put("endDate", Date.from(Instant.parse("1989-02-24T06:42:08.979Z")));
+            expectedDelegate.addIteration(iteration);
+
+            verify(service).evaluate((DataSetDefinition) argThat(new ArgumentMatcher() {
+                @Override
+                public boolean matches(Object argument) {
+                    MultiParameterDataSetDefinition actualDelegate = (MultiParameterDataSetDefinition) argument;
+                    return actualDelegate.getIterations().equals(expectedDelegate.getIterations());
+                }
+            }), eq(context));
+        }
+        finally {
+            TimeZone.setDefault(saved);
+        }
     }
 }

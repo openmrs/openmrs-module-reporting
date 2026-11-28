@@ -12,8 +12,6 @@ package org.openmrs.module.reporting.common;
 import org.apache.commons.lang3.time.DateUtils;
 import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
-import org.joda.time.DateTime;
-import org.joda.time.Days;
 import org.openmrs.api.APIException;
 import org.openmrs.api.context.Context;
 import org.openmrs.messagesource.MessageSourceService;
@@ -21,6 +19,10 @@ import org.openmrs.messagesource.MessageSourceService;
 import java.text.DateFormat;
 import java.text.ParseException;
 import java.text.SimpleDateFormat;
+import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.time.temporal.ChronoUnit;
 import java.util.Calendar;
 import java.util.Date;
 import java.util.HashMap;
@@ -295,7 +297,15 @@ public class DateUtil {
      * @return the days between two dates
      */
     public static int getDaysBetween(Date fromDate, Date toDate) {
-        return Days.daysBetween(new DateTime(fromDate), new DateTime(toDate.getTime())).getDays();
+        return Math.toIntExact(ChronoUnit.DAYS.between(toLocalDateTime(fromDate != null ? fromDate : new Date()),
+                toLocalDateTime(toDate)));
+    }
+
+    /**
+     * @return the date as a date and time in the JVM's time zone
+     */
+    static LocalDateTime toLocalDateTime(Date date) {
+        return LocalDateTime.ofInstant(Instant.ofEpochMilli(date.getTime()), ZoneId.systemDefault());
     }
 	
 	/**

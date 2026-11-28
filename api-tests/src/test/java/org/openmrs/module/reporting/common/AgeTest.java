@@ -49,6 +49,24 @@ public class AgeTest {
 	}
 
 	@Test
+	public void testGetFullYearsFromFebruary29() throws Exception {
+		Age age = new Age(DateUtil.getDateTime(2020, 2, 29), DateUtil.getDateTime(2021, 2, 28));
+		assertThat(age.getFullYears(), is(1));
+	}
+
+	@Test
+	public void testGetFullYearsOnFebruary29BeforeABirthdayOnMarch1() throws Exception {
+		Age age = new Age(DateUtil.getDateTime(2019, 3, 1), DateUtil.getDateTime(2020, 2, 29));
+		assertThat(age.getFullYears(), is(0));
+	}
+
+	@Test
+	public void testGetFullMonthsToTheLastDayOfAShorterMonth() throws Exception {
+		Age age = new Age(DateUtil.getDateTime(2023, 1, 31), DateUtil.getDateTime(2023, 2, 28));
+		assertThat(age.getFullMonths(), is(1));
+	}
+
+	@Test
 	public void testGetFullMonthsSinceLastBirthday() throws Exception {
 		Age age = new Age(DateUtil.getDateTime(1965,3,23), DateUtil.getDateTime(2014,3,6));
 		assertThat(age.getFullMonthsSinceLastBirthday(), is(11));
