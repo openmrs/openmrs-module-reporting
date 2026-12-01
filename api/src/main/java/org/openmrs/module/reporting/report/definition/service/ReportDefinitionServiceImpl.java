@@ -11,6 +11,8 @@ package org.openmrs.module.reporting.report.definition.service;
 
 import org.openmrs.api.APIException;
 import org.openmrs.api.context.Context;
+import org.openmrs.api.db.SerializedObject;
+import org.openmrs.api.db.SerializedObjectDAO;
 import org.openmrs.module.reporting.definition.DefinitionSummary;
 import org.openmrs.module.reporting.definition.service.BaseDefinitionService;
 import org.openmrs.module.reporting.definition.service.DefinitionService;
@@ -20,9 +22,7 @@ import org.openmrs.module.reporting.evaluation.EvaluationContext;
 import org.openmrs.module.reporting.evaluation.EvaluationException;
 import org.openmrs.module.reporting.evaluation.parameter.Mapped;
 import org.openmrs.module.reporting.report.ReportData;
-import org.openmrs.module.reporting.report.ReportDesign;
 import org.openmrs.module.reporting.report.ReportRequest;
-import org.openmrs.module.reporting.report.ReportRequest.Status;
 import org.openmrs.module.reporting.report.definition.PeriodIndicatorReportDefinition;
 import org.openmrs.module.reporting.report.definition.ReportDefinition;
 import org.openmrs.module.reporting.report.service.ReportService;
@@ -35,7 +35,9 @@ import java.util.List;
  * Base Implementation of the ReportService API
  */
 public class ReportDefinitionServiceImpl extends BaseDefinitionService<ReportDefinition> implements ReportDefinitionService {
-	
+
+	private SerializedObjectDAO serializedObjectDAO;
+
 	/**
 	 * @see DefinitionService#getDefinitionType()
 	 */
@@ -122,34 +124,31 @@ public class ReportDefinitionServiceImpl extends BaseDefinitionService<ReportDef
 	 * @see DefinitionService#purgeDefinition(Definition)
 	 * @should purge report designs
 	 */
+	@Override
 	@Transactional
 	public void purgeDefinition(ReportDefinition definition) {
-		ReportService reportService = Context.getService(ReportService.class);
-		
-		for (ReportRequest request : reportService.getReportRequests(definition, null, null, (Status[])null)) {
-			reportService.purgeReportRequest(request);
-		}
-		
-		List<ReportDesign> reportDesigns = reportService.getReportDesigns(definition, null, true);
-		for (ReportDesign reportDesign : reportDesigns) {
-			reportService.purgeReportDesign(reportDesign);
-        }
-		
-		getService().purgeDefinition(definition);
+		purgeDefinition(definition.getUuid());
 	}
 
 	/**
+	 * Purges by uuid so that the cascade needs only the privileges this method itself requires: the bulk
+	 * purges of the definition's requests and designs read nothing. The serialized definition is removed
+	 * through the DAO because SerializedDefinitionService delegates report-definition purges here.
 	 * @see ReportDefinitionService#purgeDefinition(String)
 	 */
 	@Override
 	@Transactional
 	public void purgeDefinition(String uuid) {
 		ReportService reportService = Context.getService(ReportService.class);
-
 		reportService.purgeReportRequestsForReportDefinition(uuid);
 		reportService.purgeReportDesignsForReportDefinition(uuid);
 
-		getService().purgeDefinition(uuid);
+		SerializedObject serializedDefinition = serializedObjectDAO.getSerializedObjectByUuid(uuid);
+		serializedObjectDAO.purgeObject(serializedDefinition.getId());
+	}
+
+	public void setSerializedObjectDAO(SerializedObjectDAO serializedObjectDAO) {
+		this.serializedObjectDAO = serializedObjectDAO;
 	}
 
 	/** 

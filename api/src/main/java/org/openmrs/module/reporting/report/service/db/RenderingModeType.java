@@ -23,6 +23,7 @@ import java.io.Serializable;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.util.Objects;
 
 /**
  * Custom User-Type for storing RenderingModes in a single table within 2 columns
@@ -141,7 +142,7 @@ public class RenderingModeType implements CompositeUserType {
 	 * @see UserType#equals(Object, Object)
 	 */
 	public boolean equals(Object x, Object y) throws HibernateException {
-		return x != null && x.equals(y);
+		return Objects.equals(x, y);
 	}
 
 	/** 

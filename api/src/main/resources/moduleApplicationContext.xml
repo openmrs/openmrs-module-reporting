@@ -86,7 +86,9 @@
 	<bean id="reportingReportDefinitionService" class="org.springframework.transaction.interceptor.TransactionProxyFactoryBean">
 		<property name="transactionManager"><ref bean="transactionManager"/></property>
 		<property name="target">
-			<bean class="org.openmrs.module.reporting.report.definition.service.ReportDefinitionServiceImpl"/>
+			<bean class="org.openmrs.module.reporting.report.definition.service.ReportDefinitionServiceImpl">
+				<property name="serializedObjectDAO"><ref bean="serializedObjectDAO"/></property>
+			</bean>
 		</property>
 		<property name="preInterceptors">
 			<ref bean="serviceInterceptors" />

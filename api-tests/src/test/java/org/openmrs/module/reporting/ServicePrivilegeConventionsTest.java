@@ -12,6 +12,7 @@ package org.openmrs.module.reporting;
 import org.junit.Test;
 import org.openmrs.annotation.Authorized;
 import org.openmrs.api.OpenmrsService;
+import org.openmrs.module.reporting.definition.service.SerializedDefinitionService;
 import org.openmrs.util.PrivilegeConstants;
 
 import javax.xml.parsers.DocumentBuilderFactory;
@@ -59,8 +60,8 @@ public class ServicePrivilegeConventionsTest {
 	    PrivilegeConstants.GET_VISITS));
 
 	/**
-	 * Method name prefixes that mutate state. Kept deliberately broad so that a future method named, say,
-	 * retireDefinition is treated as a write even though nothing is named that today.
+	 * Method name prefixes that mutate state. Deliberately broad, so that future methods such as
+	 * retireDefinition count as writes.
 	 */
 	private static final List<String> WRITE_PREFIXES = Arrays.asList("save", "purge", "delete", "run", "queue",
 	    "process", "log", "persist", "retire", "unretire", "void", "unvoid", "update", "create", "cancel", "set");
@@ -115,6 +116,20 @@ public class ServicePrivilegeConventionsTest {
 		        || Object.class.equals(method.getDeclaringClass()) || EXEMPT.contains(method.getName());
 	}
 
+	/**
+	 * SerializedDefinitionService checks, at runtime, the privilege of the definition's own service, so its
+	 * annotations only require an authenticated user. The exceptions are the two methods that span every
+	 * definition type.
+	 */
+	private boolean defersToDomainPrivileges(Class<?> service, Method method) {
+		if (!SerializedDefinitionService.class.equals(service)) {
+			return false;
+		}
+		boolean spansAllTypes = method.getName().equals("getSupportedDefinitionTypes")
+		        || (method.getName().equals("getInvalidDefinitions") && method.getParameterTypes().length == 1);
+		return !spansAllTypes;
+	}
+
 	private List<String> privilegesOf(Method method) {
 		Authorized authorized = method.getAnnotation(Authorized.class);
 		return authorized == null ? null : Arrays.asList(authorized.value());
@@ -129,7 +144,7 @@ public class ServicePrivilegeConventionsTest {
 					continue;
 				}
 				List<String> privileges = privilegesOf(method);
-				if (privileges == null || privileges.isEmpty()) {
+				if (privileges == null || (privileges.isEmpty() && !defersToDomainPrivileges(service, method))) {
 					offenders.add(service.getSimpleName() + "." + method.getName()
 					        + (method.isBridge() ? " (bridge)" : ""));
 				}
@@ -139,38 +154,54 @@ public class ServicePrivilegeConventionsTest {
 		assertTrue("service methods reachable through the proxy with no privilege: " + offenders, offenders.isEmpty());
 	}
 
+	/**
+	 * Any of the privileges in an {@link Authorized} annotation satisfies it unless it sets
+	 * {@code requireAll}, so a list of alternatives quietly widens access. The only alternatives allowed are
+	 * the ones agreed for reads: a report runner and a report viewer can both read what they need.
+	 */
+	private static final Set<Set<String>> ALLOWED_ALTERNATIVES = Collections.singleton(new HashSet<String>(
+	        Arrays.asList(ReportingConstants.PRIV_RUN_REPORTS, ReportingConstants.PRIV_VIEW_REPORTS)));
+
 	@Test
-	public void everyServiceMethodShouldRequireExactlyOnePrivilege() throws Exception {
+	public void everyListOfAlternativePrivilegesShouldBeAnAllowedOne() throws Exception {
 		List<String> offenders = new ArrayList<>();
 		for (Class<?> service : serviceInterfaces()) {
 			for (Method method : service.getMethods()) {
 				if (isLifecycle(method)) {
 					continue;
 				}
-				List<String> privileges = privilegesOf(method);
-				if (privileges != null && privileges.size() > 1) {
+				Authorized authorized = method.getAnnotation(Authorized.class);
+				if (authorized == null || authorized.requireAll() || authorized.value().length < 2) {
+					continue;
+				}
+				Set<String> privileges = new HashSet<>(Arrays.asList(authorized.value()));
+				if (!ALLOWED_ALTERNATIVES.contains(privileges)) {
 					offenders.add(service.getSimpleName() + "." + method.getName() + " -> " + privileges);
 				}
 			}
 		}
 		Collections.sort(offenders);
-		assertTrue("methods requiring more than one privilege: " + offenders, offenders.isEmpty());
+		assertTrue("methods accepting any one of an unapproved list of privileges: " + offenders, offenders.isEmpty());
 	}
 
+	/**
+	 * A write method must not be reachable with only a read privilege. With {@code requireAll} a read
+	 * privilege only narrows access further, so only lists of alternatives are checked.
+	 */
 	@Test
 	public void readPrivilegesShouldNeverGuardAWriteMethod() throws Exception {
-		Set<String> readOnly = new HashSet<>(Arrays.asList(ReportingConstants.PRIV_VIEW_REPORTS));
+		Set<String> readOnly = readPrivileges();
 		List<String> offenders = new ArrayList<>();
 		for (Class<?> service : serviceInterfaces()) {
 			for (Method method : service.getMethods()) {
 				if (isLifecycle(method)) {
 					continue;
 				}
-				List<String> privileges = privilegesOf(method);
-				if (privileges == null || !isWrite(method.getName())) {
+				Authorized authorized = method.getAnnotation(Authorized.class);
+				if (authorized == null || authorized.requireAll() || !isWrite(method.getName())) {
 					continue;
 				}
-				for (String privilege : privileges) {
+				for (String privilege : authorized.value()) {
 					if (readOnly.contains(privilege)) {
 						offenders.add(service.getSimpleName() + "." + method.getName() + " -> " + privilege);
 					}
@@ -179,6 +210,21 @@ public class ServicePrivilegeConventionsTest {
 		}
 		Collections.sort(offenders);
 		assertTrue("write methods guarded by a read-only privilege: " + offenders, offenders.isEmpty());
+	}
+
+	/** "View Reports" plus every core "Get ..." privilege. */
+	private Set<String> readPrivileges() throws Exception {
+		Set<String> readOnly = new HashSet<>(Arrays.asList(ReportingConstants.PRIV_VIEW_REPORTS));
+		for (java.lang.reflect.Field field : PrivilegeConstants.class.getDeclaredFields()) {
+			if (java.lang.reflect.Modifier.isStatic(field.getModifiers()) && String.class.equals(field.getType())) {
+				String value = (String) field.get(null);
+				if (value != null && value.startsWith("Get ")) {
+					readOnly.add(value);
+				}
+			}
+		}
+		assertTrue("expected core's Get privileges", readOnly.contains(PrivilegeConstants.GET_PATIENTS));
+		return readOnly;
 	}
 
 	private boolean isWrite(String methodName) {

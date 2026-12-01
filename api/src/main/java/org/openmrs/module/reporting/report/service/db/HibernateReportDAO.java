@@ -237,14 +237,21 @@ public class HibernateReportDAO implements ReportDAO {
 
 
 	/**
+	 * Bulk deletes bypass the mapping's cascades, so each design's resources and processor configurations are
+	 * deleted first. The designs are never loaded, because loading one also loads its report definition.
 	 * @see ReportDAO#purgeReportDesignsForReportDefinition(String)
 	 */
 	@Override
 	public void purgeReportDesignsForReportDefinition(String reportDefinitionUuid) {
-		String hql = "delete from ReportDesign r where r.reportDefinition=:uuid";
-		Query query = sessionFactory.getCurrentSession().createQuery(hql);
-		query.setString("uuid", reportDefinitionUuid);
-		query.executeUpdate();
+		String designs = "select d.id from ReportDesign d where d.reportDefinition=:uuid";
+		for (String hql : new String[] {
+		        "delete from ReportDesignResource r where r.reportDesign.id in (" + designs + ")",
+		        "delete from ReportProcessorConfiguration p where p.reportDesign.id in (" + designs + ")",
+		        "delete from ReportDesign d where d.reportDefinition=:uuid" }) {
+			Query query = sessionFactory.getCurrentSession().createQuery(hql);
+			query.setString("uuid", reportDefinitionUuid);
+			query.executeUpdate();
+		}
 	}
 
 	/**

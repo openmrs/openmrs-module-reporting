@@ -31,6 +31,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Properties;
 
 /**
@@ -170,7 +171,7 @@ public class MappedDefinitionType implements CompositeUserType, ParameterizedTyp
 	 * @see UserType#equals(Object, Object)
 	 */
 	public boolean equals(Object x, Object y) throws HibernateException {
-		return x != null && x.equals(y);
+		return Objects.equals(x, y);
 	}
 
 	/** 
