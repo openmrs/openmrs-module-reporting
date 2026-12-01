@@ -52,10 +52,18 @@ public interface ReportDefinitionService extends DefinitionService<ReportDefinit
 	public ReportData evaluate(Mapped<? extends ReportDefinition> reportDefinition, EvaluationContext context) throws EvaluationException;
 
 	/**
-	 * Removes the report definition given by the uuid.
+	 * Removes the report definition, along with its report requests and report designs.
+	 * @see DefinitionService#purgeDefinition(Definition)
+	 */
+	@Authorized(value = { ReportingConstants.PRIV_DELETE_REPORTS, ReportingConstants.PRIV_MANAGE_REPORT_DEFINITIONS }, requireAll = true)
+	public void purgeDefinition(ReportDefinition definition);
+
+	/**
+	 * Removes the report definition given by the uuid, along with its report requests and report designs.
+	 * This works for a definition that can no longer be deserialized.
 	 * @param uuid the uuid of the report definition to remove
 	 */
-	@Authorized({ ReportingConstants.PRIV_DELETE_REPORTS })
+	@Authorized(value = { ReportingConstants.PRIV_DELETE_REPORTS, ReportingConstants.PRIV_MANAGE_REPORT_DEFINITIONS }, requireAll = true)
 	public void purgeDefinition(String uuid);
 }
 
