@@ -12,6 +12,7 @@ package org.openmrs.module.reporting;
 import org.junit.Test;
 import org.openmrs.annotation.Authorized;
 import org.openmrs.api.OpenmrsService;
+import org.openmrs.module.reporting.definition.service.SerializedDefinitionService;
 import org.openmrs.util.PrivilegeConstants;
 
 import javax.xml.parsers.DocumentBuilderFactory;
@@ -115,6 +116,20 @@ public class ServicePrivilegeConventionsTest {
 		        || Object.class.equals(method.getDeclaringClass()) || EXEMPT.contains(method.getName());
 	}
 
+	/**
+	 * SerializedDefinitionService checks, at runtime, the privilege of the definition's own service, so its
+	 * annotations only require an authenticated user. The exceptions are the two methods that span every
+	 * definition type.
+	 */
+	private boolean defersToDomainPrivileges(Class<?> service, Method method) {
+		if (!SerializedDefinitionService.class.equals(service)) {
+			return false;
+		}
+		boolean spansAllTypes = method.getName().equals("getSupportedDefinitionTypes")
+		        || (method.getName().equals("getInvalidDefinitions") && method.getParameterTypes().length == 1);
+		return !spansAllTypes;
+	}
+
 	private List<String> privilegesOf(Method method) {
 		Authorized authorized = method.getAnnotation(Authorized.class);
 		return authorized == null ? null : Arrays.asList(authorized.value());
@@ -129,7 +144,7 @@ public class ServicePrivilegeConventionsTest {
 					continue;
 				}
 				List<String> privileges = privilegesOf(method);
-				if (privileges == null || privileges.isEmpty()) {
+				if (privileges == null || (privileges.isEmpty() && !defersToDomainPrivileges(service, method))) {
 					offenders.add(service.getSimpleName() + "." + method.getName()
 					        + (method.isBridge() ? " (bridge)" : ""));
 				}
