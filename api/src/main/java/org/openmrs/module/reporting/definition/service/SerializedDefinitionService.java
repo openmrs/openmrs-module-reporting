@@ -37,21 +37,21 @@ public interface SerializedDefinitionService extends OpenmrsService {
 	 * @param id
 	 * @return the Definition with the given id
 	 */
-	@Authorized({ ReportingConstants.PRIV_VIEW_REPORTS })
+	@Authorized({ ReportingConstants.PRIV_RUN_REPORTS, ReportingConstants.PRIV_VIEW_REPORTS })
 	public <T extends Definition> T getDefinition(Class<T> definitionType, Integer id);
 	
 	/**
 	 * @param uuid
 	 * @return the Definition with the given uuid
 	 */
-	@Authorized({ ReportingConstants.PRIV_VIEW_REPORTS })
+	@Authorized({ ReportingConstants.PRIV_RUN_REPORTS, ReportingConstants.PRIV_VIEW_REPORTS })
 	public <T extends Definition> T getDefinitionByUuid(Class<T> definitionType, String uuid);
 	
 	/**
 	 * @param includeRetired - if true, include retired Definitions in the returned list
 	 * @return all definitions
 	 */
-	@Authorized({ ReportingConstants.PRIV_VIEW_REPORTS })
+	@Authorized({ ReportingConstants.PRIV_RUN_REPORTS, ReportingConstants.PRIV_VIEW_REPORTS })
 	public <T extends Definition> List<T> getAllDefinitions(Class<T> definitionType, boolean includeRetired);
 
 	/**
@@ -59,14 +59,14 @@ public interface SerializedDefinitionService extends OpenmrsService {
 	 * @param includeRetired
 	 * @return lightweight summaries of all definitions of the specified class
 	 */
-	@Authorized({ ReportingConstants.PRIV_VIEW_REPORTS })
+	@Authorized({ ReportingConstants.PRIV_RUN_REPORTS, ReportingConstants.PRIV_VIEW_REPORTS })
 	public <T extends Definition> List<DefinitionSummary> getAllDefinitionSummaries(Class<T> definitionType, boolean includeRetired);
 	
 	/**
 	 * @param includeRetired indicates whether to also include retired Definitions in the count
 	 * @return the number of saved Cohort Definitions
 	 */
-	@Authorized({ ReportingConstants.PRIV_VIEW_REPORTS })
+	@Authorized({ ReportingConstants.PRIV_RUN_REPORTS, ReportingConstants.PRIV_VIEW_REPORTS })
 	public <T extends Definition> int getNumberOfDefinitions(Class<T> definitionType, boolean includeRetired);
 	
 	/**
@@ -77,7 +77,7 @@ public interface SerializedDefinitionService extends OpenmrsService {
 	 * @throws APIException
 	 * @return a List<Definition> objects whose name contains the passed name
 	 */
-	@Authorized({ ReportingConstants.PRIV_VIEW_REPORTS })
+	@Authorized({ ReportingConstants.PRIV_RUN_REPORTS, ReportingConstants.PRIV_VIEW_REPORTS })
 	public <T extends Definition> List<T> getDefinitions(Class<T> definitionType, String name, boolean exactMatchOnly) throws APIException;
 	
 	/**

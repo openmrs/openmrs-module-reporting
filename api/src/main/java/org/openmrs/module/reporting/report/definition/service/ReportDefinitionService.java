@@ -28,7 +28,7 @@ public interface ReportDefinitionService extends DefinitionService<ReportDefinit
 	/**
 	 * Retrieve a ReportDefinition by id primary key
 	 */
-	@Authorized({ ReportingConstants.PRIV_VIEW_REPORTS })
+	@Authorized({ ReportingConstants.PRIV_RUN_REPORTS, ReportingConstants.PRIV_VIEW_REPORTS })
 	public ReportDefinition getDefinition(Integer id);
 
 	/**
