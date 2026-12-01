@@ -60,8 +60,8 @@ public class ServicePrivilegeConventionsTest {
 	    PrivilegeConstants.GET_VISITS));
 
 	/**
-	 * Method name prefixes that mutate state. Kept deliberately broad so that a future method named, say,
-	 * retireDefinition is treated as a write even though nothing is named that today.
+	 * Method name prefixes that mutate state. Deliberately broad, so that future methods such as
+	 * retireDefinition count as writes.
 	 */
 	private static final List<String> WRITE_PREFIXES = Arrays.asList("save", "purge", "delete", "run", "queue",
 	    "process", "log", "persist", "retire", "unretire", "void", "unvoid", "update", "create", "cancel", "set");

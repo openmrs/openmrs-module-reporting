@@ -104,6 +104,6 @@ public class CohortQueryServiceAuthorizationTest extends BaseModuleContextSensit
 		assertNotAuthorized(() -> getService().getNamedParameters("select patient_id from patient where gender = :g"));
 	}
 
-	// setCohortQueryDAO is deliberately left unguarded - it is Spring wiring rather than API - so there is
-	// nothing to assert about it here. ServicePrivilegeConventionsTest is what records that exemption.
+	// setCohortQueryDAO is Spring wiring and deliberately unguarded; ServicePrivilegeConventionsTest records
+	// that exemption.
 }

@@ -39,12 +39,8 @@ import static org.junit.Assert.fail;
  * Machinery shared by the *AuthorizationTest classes, which verify that the {@link Authorized}
  * annotations on this module's services are actually enforced by the OpenMRS authorization advice.
  * <p/>
- * Those tests cannot use the user that {@code BaseModuleContextSensitiveTest} authenticates by default,
- * because it is a superuser and would bypass every check. Instead each test authenticates as a
- * purpose-built user holding only the privileges the test asks for, plus every core OpenMRS privilege
- * that is not itself under test. Granting the core privileges keeps the tests focused: without them,
- * calls would fail with an unrelated {@link APIAuthenticationException} (for example when the serializer
- * loads the creator of a definition, which needs "Get Users").
+ * The default test user is a superuser and would bypass every check, so each test instead authenticates
+ * as a user holding only the privileges it asks for, plus every core OpenMRS privilege not under test.
  * <p/>
  * This is a utility rather than a superclass so that the tests remain plain
  * {@code BaseModuleContextSensitiveTest}s and can live in the package of the service they cover. All state

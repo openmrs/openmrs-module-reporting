@@ -61,11 +61,7 @@ public class IndicatorServiceAuthorizationTest extends BaseModuleContextSensitiv
 
 	@Test
 	public void saveDefinition_shouldBeAllowedForManageIndicatorDefinitions() {
-		// Saving any definition cascades through SerializedDefinitionPersister to
-		// SerializedDefinitionService.saveDefinition, which requires Manage Report Definitions, so the
-		// finer-grained privilege declared here is never sufficient on its own.
-		authenticateWith(ReportingConstants.PRIV_MANAGE_INDICATOR_DEFINITIONS,
-		    ReportingConstants.PRIV_MANAGE_REPORT_DEFINITIONS);
+		authenticateWith(ReportingConstants.PRIV_MANAGE_INDICATOR_DEFINITIONS);
 		assertNotNull(getService().saveDefinition(newIndicator()).getId());
 	}
 

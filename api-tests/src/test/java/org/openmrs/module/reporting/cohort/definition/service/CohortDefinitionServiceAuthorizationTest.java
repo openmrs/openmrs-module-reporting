@@ -67,11 +67,7 @@ public class CohortDefinitionServiceAuthorizationTest extends BaseModuleContextS
 
 	@Test
 	public void saveDefinition_shouldBeAllowedForManageCohortDefinitions() {
-		// Saving any definition cascades through SerializedDefinitionPersister to
-		// SerializedDefinitionService.saveDefinition, which requires Manage Report Definitions, so the
-		// finer-grained privilege declared here is never sufficient on its own.
-		authenticateWithheld(WITHHELD, ReportingConstants.PRIV_MANAGE_COHORT_DEFINITIONS,
-		    ReportingConstants.PRIV_MANAGE_REPORT_DEFINITIONS);
+		authenticateWithheld(WITHHELD, ReportingConstants.PRIV_MANAGE_COHORT_DEFINITIONS);
 		assertNotNull(getService().saveDefinition(newDefinition()).getId());
 	}
 

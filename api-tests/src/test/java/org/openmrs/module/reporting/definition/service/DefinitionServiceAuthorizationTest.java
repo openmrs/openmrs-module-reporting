@@ -139,8 +139,8 @@ public class DefinitionServiceAuthorizationTest extends BaseModuleContextSensiti
 
 	@Test
 	public void getDefinitionByTypeAndId_shouldBeAllowedForManageReportDefinitions() {
-		// the lookup cascades through SerializedDefinitionPersister to SerializedDefinitionService, whose
-		// own reads are gated on Run Reports or View Reports, so one of those is needed as well
+		// the lookup cascades to SerializedDefinitionService, which also checks the data set definition read
+		// privilege, Run Reports or View Reports
 		authenticateWith(ReportingConstants.PRIV_MANAGE_REPORT_DEFINITIONS, ReportingConstants.PRIV_VIEW_REPORTS);
 		// nothing with this id exists in the test dataset; what matters is that the call is not rejected
 		assertNull(getService().getDefinition(SqlDataSetDefinition.class, 1));
