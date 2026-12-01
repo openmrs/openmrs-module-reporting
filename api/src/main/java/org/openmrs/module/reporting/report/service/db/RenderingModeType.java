@@ -21,6 +21,7 @@ import org.openmrs.module.reporting.report.renderer.ReportRenderer;
 import java.io.Serializable;
 import java.lang.reflect.Type;
 import java.util.Arrays;
+import java.util.Objects;
 
 /**
  * Custom User-Type for storing RenderingModes in a single table within 2 columns
@@ -108,7 +109,7 @@ public class RenderingModeType implements CompositeUserType<RenderingMode> {
 	 * @see CompositeUserType#equals(Object, Object)
 	 */
 	public boolean equals(RenderingMode x, RenderingMode y) throws HibernateException {
-		return x != null && x.equals(y);
+		return Objects.equals(x, y);
 	}
 
 	/** 

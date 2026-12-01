@@ -12,12 +12,14 @@ package org.openmrs.module.reporting.report.definition.service;
 
 import org.junit.jupiter.api.Test;
 import org.openmrs.api.context.Context;
+import org.openmrs.module.reporting.report.ReportRequest.Status;
 import org.openmrs.module.reporting.report.definition.ReportDefinition;
 import org.openmrs.module.reporting.report.service.ReportService;
 import org.openmrs.test.jupiter.BaseModuleContextSensitiveTest;
 import org.springframework.beans.factory.annotation.Autowired;
 
 
+import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.notNullValue;
 import static org.hamcrest.Matchers.nullValue;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -70,5 +72,24 @@ public class ReportDefinitionServiceImplTest extends BaseModuleContextSensitiveT
 		assertNull(reportService.getReportRequestByUuid("h8a82b63-1066-4c1d-9b43-b405851fc467"));
 		assertNull(reportService.getReportRequestByUuid("b0a82b63-1066-4c1d-9b43-b405851fc467"));
 		assertNull(reportDefinitionService.getDefinitionByUuid("c11f5354-9567-4cc5-b3ef-163e28873926"));
+	}
+
+	/**
+	 * The purge deletes requests in bulk, leaving any already loaded in the session; they must not be written
+	 * back when the session is flushed.
+	 */
+	@Test
+	public void purgeDefinition_shouldPurgeRequestsAlreadyLoadedInTheSession() throws Exception {
+		executeDataSet("org/openmrs/module/reporting/include/ReportDefinitionServiceImplTest.xml");
+		Context.clearSession();
+		ReportDefinition definition = reportDefinitionService.getDefinitionByUuid("c11f5354-9567-4cc5-b3ef-163e28873926");
+		assertThat(reportService.getReportRequests(definition, null, null, (Status[]) null), hasSize(2));
+
+		reportDefinitionService.purgeDefinition(definition);
+		Context.flushSession();
+		Context.clearSession();
+
+		assertNull(reportService.getReportRequestByUuid("h8a82b63-1066-4c1d-9b43-b405851fc467"));
+		assertNull(reportService.getReportRequestByUuid("b0a82b63-1066-4c1d-9b43-b405851fc467"));
 	}
 }

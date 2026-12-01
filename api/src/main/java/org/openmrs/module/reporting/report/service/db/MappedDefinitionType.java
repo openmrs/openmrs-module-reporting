@@ -28,6 +28,7 @@ import java.lang.reflect.Type;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Properties;
 
 /**
@@ -144,7 +145,7 @@ public class MappedDefinitionType implements CompositeUserType<Mapped>, Paramete
 	 * @see CompositeUserType#equals(Object, Object)
 	 */
 	public boolean equals(Mapped x, Mapped y) throws HibernateException {
-		return x != null && x.equals(y);
+		return Objects.equals(x, y);
 	}
 
 	/** 

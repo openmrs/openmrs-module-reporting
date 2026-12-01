@@ -138,7 +138,9 @@ public class ReportHistoryController {
 		ReportService rs = Context.getService(ReportService.class);
 		ReportRequest request = rs.getReportRequestByUuid(uuid);
 		String status = request.getStatus().toString();
-		List<String> reportLog = rs.loadReportLog(request);
+		// logs are only for users who can run reports; viewers still need the status to see the report's links
+		List<String> reportLog = Context.hasPrivilege(ReportingConstants.PRIV_RUN_REPORTS) ? rs.loadReportLog(request)
+		        : Collections.<String> emptyList();
 		if ("REQUESTED".equals(status)) {
 			for (String s : reportLog) {
 				if (s.indexOf("Starting to process report") != -1) {

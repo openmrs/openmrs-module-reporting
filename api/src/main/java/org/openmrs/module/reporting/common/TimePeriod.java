@@ -9,37 +9,33 @@
  */
 package org.openmrs.module.reporting.common;
 
-import org.joda.time.Days;
-import org.joda.time.Months;
-import org.joda.time.ReadablePeriod;
-import org.joda.time.Weeks;
-import org.joda.time.Years;
+import java.time.Period;
 
 /**
  * Periods of time during which one might run a report.
  */
 public enum TimePeriod {
-    DAILY (DateUtil.DAILY, Days.ONE),
-    WEEKLY (DateUtil.WEEKLY, Weeks.ONE),
-    MONTHLY (DateUtil.MONTHLY, Months.ONE),
-    QUARTERLY (DateUtil.QUARTERLY, Months.THREE),
-    SEMI_ANNUALLY (null, Months.SIX),
-    YEARLY (DateUtil.ANNUALLY, Years.ONE);
+    DAILY (DateUtil.DAILY, Period.ofDays(1)),
+    WEEKLY (DateUtil.WEEKLY, Period.ofWeeks(1)),
+    MONTHLY (DateUtil.MONTHLY, Period.ofMonths(1)),
+    QUARTERLY (DateUtil.QUARTERLY, Period.ofMonths(3)),
+    SEMI_ANNUALLY (null, Period.ofMonths(6)),
+    YEARLY (DateUtil.ANNUALLY, Period.ofYears(1));
 
     private Integer dateUtilConstant;
-    private ReadablePeriod jodaPeriod;
+    private Period period;
 
-    TimePeriod(Integer dateUtilConstant, ReadablePeriod period) {
+    TimePeriod(Integer dateUtilConstant, Period period) {
         this.dateUtilConstant = dateUtilConstant;
-        this.jodaPeriod = period;
+        this.period = period;
     }
 
     public Integer getDateUtilConstant() {
         return dateUtilConstant;
     }
 
-    public ReadablePeriod getJodaPeriod() {
-        return jodaPeriod;
+    public Period getPeriod() {
+        return period;
     }
 
 }

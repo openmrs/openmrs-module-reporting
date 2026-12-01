@@ -53,7 +53,7 @@ public interface DefinitionService<T extends Definition> extends OpenmrsService 
 	 * @should deserialize CohortIndicatorAndDimensionDataSetDefinition
 	 */
 	@Transactional(readOnly = true)
-	@Authorized({ ReportingConstants.PRIV_VIEW_REPORTS })
+	@Authorized({ ReportingConstants.PRIV_RUN_REPORTS, ReportingConstants.PRIV_VIEW_REPORTS })
 	public T getDefinitionByUuid(String uuid) throws APIException;
 	
 	/**
@@ -66,7 +66,7 @@ public interface DefinitionService<T extends Definition> extends OpenmrsService 
 	 * @return the Definition with the given uuid and type
 	 */
 	@Transactional(readOnly = true)
-	@Authorized({ ReportingConstants.PRIV_VIEW_REPORTS })
+	@Authorized({ ReportingConstants.PRIV_RUN_REPORTS, ReportingConstants.PRIV_VIEW_REPORTS })
 	public T getDefinition(String uuid, Class<? extends T> type);
 	
 	/**
@@ -74,7 +74,7 @@ public interface DefinitionService<T extends Definition> extends OpenmrsService 
 	 * @return All {@link Definition} whose persistence is managed by this persister
 	 */
 	@Transactional(readOnly = true)
-	@Authorized({ ReportingConstants.PRIV_VIEW_REPORTS })
+	@Authorized({ ReportingConstants.PRIV_RUN_REPORTS, ReportingConstants.PRIV_VIEW_REPORTS })
 	public List<T> getAllDefinitions(boolean includeRetired);
 	
 	/**
@@ -82,7 +82,7 @@ public interface DefinitionService<T extends Definition> extends OpenmrsService 
 	 * @return lightweight summaries for all definitions managed by this service
 	 */
 	@Transactional(readOnly = true)
-	@Authorized({ ReportingConstants.PRIV_VIEW_REPORTS })
+	@Authorized({ ReportingConstants.PRIV_RUN_REPORTS, ReportingConstants.PRIV_VIEW_REPORTS })
 	public List<DefinitionSummary> getAllDefinitionSummaries(boolean includeRetired);
 	
 	/**
@@ -90,7 +90,7 @@ public interface DefinitionService<T extends Definition> extends OpenmrsService 
 	 * @return the number of saved Cohort Definitions
 	 */
 	@Transactional(readOnly = true)
-	@Authorized({ ReportingConstants.PRIV_VIEW_REPORTS })
+	@Authorized({ ReportingConstants.PRIV_RUN_REPORTS, ReportingConstants.PRIV_VIEW_REPORTS })
 	public int getNumberOfDefinitions(boolean includeRetired);
 	
 	/**
@@ -103,7 +103,7 @@ public interface DefinitionService<T extends Definition> extends OpenmrsService 
 	 * @return a List<Definition> objects whose name contains the passed name
 	 */
 	@Transactional(readOnly = true)
-	@Authorized({ ReportingConstants.PRIV_VIEW_REPORTS })
+	@Authorized({ ReportingConstants.PRIV_RUN_REPORTS, ReportingConstants.PRIV_VIEW_REPORTS })
 	public List<T> getDefinitions(String name, boolean exactMatchOnly);
 	
 	/**
@@ -111,7 +111,7 @@ public interface DefinitionService<T extends Definition> extends OpenmrsService 
 	 * @return all Definitions that are tagged with the given tagName
 	 */
 	@Transactional(readOnly = true)
-	@Authorized({ ReportingConstants.PRIV_VIEW_REPORTS })
+	@Authorized({ ReportingConstants.PRIV_RUN_REPORTS, ReportingConstants.PRIV_VIEW_REPORTS })
 	public List<T> getDefinitionsByTag(String tagName);
 	
 	/**

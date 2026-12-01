@@ -200,4 +200,17 @@ public class DateUtilTest extends BaseModuleContextSensitiveTest {
         assertThat(df.format(DateUtil.parseYmdhms("2008-08-18")), is("2008-08-18 00:00:00.0"));
     }
 
+    @Test
+    public void getDaysBetween_shouldCountOnlyWholeDays() throws Exception {
+        assertThat(DateUtil.getDaysBetween(DateUtil.parseYmdhms("2008-08-18 12:00:00"),
+                DateUtil.parseYmdhms("2008-08-20 11:59:59")), is(1));
+        assertThat(DateUtil.getDaysBetween(DateUtil.parseYmdhms("2008-08-18 12:00:00"),
+                DateUtil.parseYmdhms("2008-08-20 12:00:00")), is(2));
+    }
+
+    @Test
+    public void getDaysBetween_shouldAcceptSqlDates() throws Exception {
+        assertThat(DateUtil.getDaysBetween(java.sql.Date.valueOf("2008-08-18"), java.sql.Date.valueOf("2008-09-18")), is(31));
+    }
+
 }

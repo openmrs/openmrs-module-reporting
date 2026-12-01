@@ -49,6 +49,27 @@ public class AgeTest {
 	}
 
 	@Test
+	public void getFullYears_shouldCountALeapDayBirthdayAsReachedOnThe28thOfFebruary() throws Exception {
+		Date birthDate = DateUtil.getDateTime(2000, 2, 29);
+		assertThat(new Age(birthDate, DateUtil.getDateTime(2001, 2, 27)).getFullYears(), is(0));
+		assertThat(new Age(birthDate, DateUtil.getDateTime(2001, 2, 28)).getFullYears(), is(1));
+		assertThat(new Age(birthDate, DateUtil.getDateTime(2001, 2, 28)).getFullMonths(), is(12));
+	}
+
+	@Test
+	public void getFullMonths_shouldCountAMonthAsReachedOnTheLastDayOfAShorterMonth() throws Exception {
+		Date birthDate = DateUtil.getDateTime(2000, 1, 31);
+		assertThat(new Age(birthDate, DateUtil.getDateTime(2000, 2, 28)).getFullMonths(), is(0));
+		assertThat(new Age(birthDate, DateUtil.getDateTime(2000, 2, 29)).getFullMonths(), is(1));
+	}
+
+	@Test
+	public void getFullYears_shouldAcceptSqlDates() throws Exception {
+		Age age = new Age(java.sql.Date.valueOf("1965-03-23"), java.sql.Date.valueOf("2014-03-06"));
+		assertThat(age.getFullYears(), is(48));
+	}
+
+	@Test
 	public void testGetFullMonthsSinceLastBirthday() throws Exception {
 		Age age = new Age(DateUtil.getDateTime(1965,3,23), DateUtil.getDateTime(2014,3,6));
 		assertThat(age.getFullMonthsSinceLastBirthday(), is(11));
