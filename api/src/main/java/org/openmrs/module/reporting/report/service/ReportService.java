@@ -40,21 +40,21 @@ public interface ReportService extends OpenmrsService {
 	 * @return the ReportDesign with the given uuid
 	 */
 	@Transactional(readOnly = true)
-	@Authorized({ ReportingConstants.PRIV_MANAGE_REPORT_DESIGNS })
+	@Authorized({ ReportingConstants.PRIV_RUN_REPORTS, ReportingConstants.PRIV_VIEW_REPORTS })
 	public ReportDesign getReportDesignByUuid(String uuid);
 	
 	/**
 	 * @return the {@link ReportDesign} with the given id
 	 */
 	@Transactional(readOnly = true)
-	@Authorized({ ReportingConstants.PRIV_MANAGE_REPORT_DESIGNS })
+	@Authorized({ ReportingConstants.PRIV_RUN_REPORTS, ReportingConstants.PRIV_VIEW_REPORTS })
 	public ReportDesign getReportDesign(Integer id);
 	
 	/**
 	 * @return return a list of {@link ReportDesign}, optionally including those that are retired
 	 */
 	@Transactional(readOnly = true)
-	@Authorized({ ReportingConstants.PRIV_MANAGE_REPORT_DESIGNS })
+	@Authorized({ ReportingConstants.PRIV_RUN_REPORTS, ReportingConstants.PRIV_VIEW_REPORTS })
 	public List<ReportDesign> getAllReportDesigns(boolean includeRetired);
 	
 	/**
@@ -68,7 +68,7 @@ public interface ReportService extends OpenmrsService {
 	 * @return a List<ReportDesign> object containing all of the {@link ReportDesign}s
 	 */
 	@Transactional(readOnly = true)
-	@Authorized({ ReportingConstants.PRIV_VIEW_REPORTS })
+	@Authorized({ ReportingConstants.PRIV_RUN_REPORTS, ReportingConstants.PRIV_VIEW_REPORTS })
 	public List<ReportDesign> getReportDesigns(ReportDefinition reportDefinition, Class<? extends ReportRenderer> rendererType, boolean includeRetired);
 	
 	/**
@@ -86,35 +86,35 @@ public interface ReportService extends OpenmrsService {
 	 * @param reportDesign The <code>ReportDesign</code> to remove from the system
 	 */
 	@Transactional
-	@Authorized({ ReportingConstants.PRIV_MANAGE_REPORT_DESIGNS })
+	@Authorized(value = { ReportingConstants.PRIV_DELETE_REPORTS, ReportingConstants.PRIV_MANAGE_REPORT_DESIGNS }, requireAll = true)
 	public void purgeReportDesign(ReportDesign reportDesign);
 	
 	/**
 	 * @return a Collection<ReportRenderer> of all registered ReportRenderers
 	 */
 	@Transactional(readOnly = true)
-	@Authorized({ ReportingConstants.PRIV_MANAGE_REPORTS })
+	@Authorized({ ReportingConstants.PRIV_RUN_REPORTS, ReportingConstants.PRIV_VIEW_REPORTS })
 	public Collection<ReportRenderer> getReportRenderers();
 
 	/**
 	 * @return the preferred ReportRenderer for the given class name
 	 */
 	@Transactional(readOnly = true)
-	@Authorized({ ReportingConstants.PRIV_MANAGE_REPORTS })
+	@Authorized({ ReportingConstants.PRIV_RUN_REPORTS, ReportingConstants.PRIV_VIEW_REPORTS })
 	public ReportRenderer getReportRenderer(String className);
 
 	/**
 	 * @return	the preferred ReportRenderer for the given object type
 	 */
 	@Transactional(readOnly = true)
-	@Authorized({ ReportingConstants.PRIV_MANAGE_REPORTS })
+	@Authorized({ ReportingConstants.PRIV_RUN_REPORTS, ReportingConstants.PRIV_VIEW_REPORTS })
 	public ReportRenderer getPreferredReportRenderer(Class<Object> objectType);
 
 	/**
 	 * @return a List of {@link RenderingMode}s that the passed {@link ReportDefinition} supports, in their preferred order
 	 */
 	@Transactional(readOnly = true)
-	@Authorized({ ReportingConstants.PRIV_MANAGE_REPORTS })
+	@Authorized({ ReportingConstants.PRIV_RUN_REPORTS, ReportingConstants.PRIV_VIEW_REPORTS })
 	public List<RenderingMode> getRenderingModes(ReportDefinition schema);
 
 	//****** REPORT REQUESTS *****
@@ -130,14 +130,14 @@ public interface ReportService extends OpenmrsService {
 	 * @return the {@link ReportRequest} with the passed id
 	 */
 	@Transactional(readOnly = true)
-	@Authorized({ ReportingConstants.PRIV_RUN_REPORTS })
+	@Authorized({ ReportingConstants.PRIV_RUN_REPORTS, ReportingConstants.PRIV_VIEW_REPORTS })
 	public ReportRequest getReportRequest(Integer id);
 
 	/**
 	 * @return the {@link ReportRequest} with the passed uuid
 	 */
 	@Transactional(readOnly = true)
-	@Authorized({ ReportingConstants.PRIV_RUN_REPORTS })
+	@Authorized({ ReportingConstants.PRIV_RUN_REPORTS, ReportingConstants.PRIV_VIEW_REPORTS })
 	public ReportRequest getReportRequestByUuid(String uuid);
 
 	/**
@@ -155,7 +155,7 @@ public interface ReportService extends OpenmrsService {
 	 * @should retrieve report requests by definition
 	 */
 	@Transactional(readOnly = true)
-	@Authorized({ ReportingConstants.PRIV_RUN_REPORTS })
+	@Authorized({ ReportingConstants.PRIV_RUN_REPORTS, ReportingConstants.PRIV_VIEW_REPORTS })
 	public List<ReportRequest> getReportRequests(ReportDefinition reportDefinition, Date requestOnOrAfter, Date requestOnOrBefore, Status...statuses);
 
 	/**
@@ -175,7 +175,7 @@ public interface ReportService extends OpenmrsService {
 	 * @should retrieve report requests by definition
 	 */
 	@Transactional(readOnly = true)
-	@Authorized({ ReportingConstants.PRIV_RUN_REPORTS })
+	@Authorized({ ReportingConstants.PRIV_RUN_REPORTS, ReportingConstants.PRIV_VIEW_REPORTS })
 	public List<ReportRequest> getReportRequests(ReportDefinition reportDefinition, Date requestOnOrAfter, Date requestOnOrBefore, Integer mostRecentNum, Status...statuses);
 
 	/**
@@ -195,7 +195,7 @@ public interface ReportService extends OpenmrsService {
 	 * @since 1.27.0
 	 */
 	@Transactional(readOnly = true)
-	@Authorized({ ReportingConstants.PRIV_RUN_REPORTS })
+	@Authorized({ ReportingConstants.PRIV_RUN_REPORTS, ReportingConstants.PRIV_VIEW_REPORTS })
 	public List<ReportRequest> getReportRequests(ReportDefinition reportDefinition, Date requestOnOrAfter, Date requestOnOrBefore, Integer firstResult, Integer maxResults, Status...statuses);
 
 	/**
@@ -212,17 +212,14 @@ public interface ReportService extends OpenmrsService {
 	 * @since 1.27.0
 	 */
 	@Transactional(readOnly = true)
-	@Authorized({ ReportingConstants.PRIV_RUN_REPORTS })
+	@Authorized({ ReportingConstants.PRIV_RUN_REPORTS, ReportingConstants.PRIV_VIEW_REPORTS })
 	public long getReportRequestsCount(ReportDefinition reportDefinition, Date requestOnOrAfter, Date requestOnOrBefore, Status...statuses);
 
 	/**
 	 * Deletes the passed {@link ReportRequest}
-	 * <p/>
-	 * Requires "Delete Reports", which is therefore also needed by the scheduled reports screen's delete
-	 * action and by the cascade from purging a {@link ReportDefinition}.
 	 */
 	@Transactional
-	@Authorized({ ReportingConstants.PRIV_MANAGE_REPORTS })
+	@Authorized({ ReportingConstants.PRIV_DELETE_REPORTS })
 	public void purgeReportRequest(ReportRequest request);
 	
 	//****** REPORT PROCESSOR CONFIGURATIONS *****
@@ -240,7 +237,7 @@ public interface ReportService extends OpenmrsService {
 	 * @should retrieve a saved report processor configuration by id
 	 */
 	@Transactional(readOnly = true)
-	@Authorized({ ReportingConstants.PRIV_MANAGE_REPORTS })
+	@Authorized({ ReportingConstants.PRIV_RUN_REPORTS, ReportingConstants.PRIV_VIEW_REPORTS })
 	public ReportProcessorConfiguration getReportProcessorConfiguration(Integer id);
 
 	/**
@@ -248,7 +245,7 @@ public interface ReportService extends OpenmrsService {
 	 * @should retrieve a saved report processor configuration by uuid
 	 */
 	@Transactional(readOnly = true)
-	@Authorized({ ReportingConstants.PRIV_MANAGE_REPORTS })
+	@Authorized({ ReportingConstants.PRIV_RUN_REPORTS, ReportingConstants.PRIV_VIEW_REPORTS })
 	public ReportProcessorConfiguration getReportProcessorConfigurationByUuid(String uuid);
 	
 	/**
@@ -256,7 +253,7 @@ public interface ReportService extends OpenmrsService {
 	 * @should retrieve all saved report processor configurations including retired if specified
 	 */
 	@Transactional(readOnly = true)
-	@Authorized({ ReportingConstants.PRIV_MANAGE_REPORTS })
+	@Authorized({ ReportingConstants.PRIV_RUN_REPORTS, ReportingConstants.PRIV_VIEW_REPORTS })
 	public List<ReportProcessorConfiguration> getAllReportProcessorConfigurations(boolean includeRetired);
 	
 	/**
@@ -264,7 +261,7 @@ public interface ReportService extends OpenmrsService {
 	 * @should retrieve all saved report processor configurations with reportDesign = null, and retired = false;
 	 */
 	@Transactional(readOnly = true)
-	@Authorized({ ReportingConstants.PRIV_MANAGE_REPORTS })
+	@Authorized({ ReportingConstants.PRIV_RUN_REPORTS, ReportingConstants.PRIV_VIEW_REPORTS })
 	public List<ReportProcessorConfiguration> getGlobalReportProcessorConfigurations();
 	
 	/**
@@ -272,7 +269,7 @@ public interface ReportService extends OpenmrsService {
 	 * @should retrieve all non-retired report processor configurations that are assignable to the passed type
 	 */
 	@Transactional(readOnly = true)
-	@Authorized({ ReportingConstants.PRIV_MANAGE_REPORTS })
+	@Authorized({ ReportingConstants.PRIV_RUN_REPORTS, ReportingConstants.PRIV_VIEW_REPORTS })
 	public List<ReportProcessorConfiguration> getReportProcessorConfigurations(Class<? extends ReportProcessor> processorType);
 
 	/**
@@ -280,7 +277,7 @@ public interface ReportService extends OpenmrsService {
 	 * @should delete a saved report processor configuration
 	 */
 	@Transactional
-	@Authorized({ ReportingConstants.PRIV_MANAGE_REPORTS })
+	@Authorized(value = { ReportingConstants.PRIV_DELETE_REPORTS, ReportingConstants.PRIV_MANAGE_REPORT_DESIGNS }, requireAll = true)
 	public void purgeReportProcessorConfiguration(ReportProcessorConfiguration processorConfiguration);
 	
 	//***** REPORTS *****
@@ -289,35 +286,35 @@ public interface ReportService extends OpenmrsService {
 	 * @return the File that may contain the serialized {@link ReportData} for a given {@link ReportRequest}
 	 */
 	@Transactional(readOnly = true)
-	@Authorized({ ReportingConstants.PRIV_VIEW_REPORTS })
+	@Authorized({ ReportingConstants.PRIV_RUN_REPORTS, ReportingConstants.PRIV_VIEW_REPORTS })
 	public File getReportDataFile(ReportRequest request);
 	
 	/**
 	 * @return the File that may contain any errors when evaluating a given {@link ReportRequest}
 	 */
 	@Transactional(readOnly = true)
-	@Authorized({ ReportingConstants.PRIV_VIEW_REPORTS })
+	@Authorized({ ReportingConstants.PRIV_RUN_REPORTS, ReportingConstants.PRIV_VIEW_REPORTS })
 	public File getReportErrorFile(ReportRequest request);
 	
 	/**
 	 * @return the File that may contain the rendered output from the evaluation of a {@link ReportRequest}
 	 */
 	@Transactional(readOnly = true)
-	@Authorized({ ReportingConstants.PRIV_VIEW_REPORTS })
+	@Authorized({ ReportingConstants.PRIV_RUN_REPORTS, ReportingConstants.PRIV_VIEW_REPORTS })
 	public File getReportOutputFile(ReportRequest request);
 	
 	/**
 	 * @return the File that may contain any log messages when evaluating a given {@link ReportRequest}
 	 */
 	@Transactional(readOnly = true)
-	@Authorized({ ReportingConstants.PRIV_VIEW_REPORTS })
+	@Authorized({ ReportingConstants.PRIV_RUN_REPORTS })
 	public File getReportLogFile(ReportRequest request);
 
     /**
      * @return the File that may contain any log messages when evaluating a given {@link ReportRequest}
      */
     @Transactional(readOnly = true)
-    @Authorized({ ReportingConstants.PRIV_VIEW_REPORTS })
+    @Authorized({ ReportingConstants.PRIV_RUN_REPORTS })
     public File getReportLogFile(String requestUuid);
 
 	/**
@@ -357,7 +354,7 @@ public interface ReportService extends OpenmrsService {
 	/**
 	 * Returns the number in the queue for this report request, or null if processing has already started
 	 */
-	@Authorized({ ReportingConstants.PRIV_RUN_REPORTS })
+	@Authorized({ ReportingConstants.PRIV_RUN_REPORTS, ReportingConstants.PRIV_VIEW_REPORTS })
 	public Integer getPositionInQueue(ReportRequest request);
 
 	/**
@@ -377,35 +374,35 @@ public interface ReportService extends OpenmrsService {
 	 * Loads the ReportData previously generated Report for the given ReportRequest, first checking the cache
 	 */
 	@Transactional(readOnly = true)
-	@Authorized({ ReportingConstants.PRIV_VIEW_REPORTS })
+	@Authorized({ ReportingConstants.PRIV_RUN_REPORTS, ReportingConstants.PRIV_VIEW_REPORTS })
 	public ReportData loadReportData(ReportRequest request);
 
 	/**
 	 * Loads the Rendered Output for a previously generated Report for the given ReportRequest, first checking the cache
 	 */
 	@Transactional(readOnly = true)
-	@Authorized({ ReportingConstants.PRIV_VIEW_REPORTS })
+	@Authorized({ ReportingConstants.PRIV_RUN_REPORTS, ReportingConstants.PRIV_VIEW_REPORTS })
 	public byte[] loadRenderedOutput(ReportRequest request);
 
 	/**
 	 * Loads the Error message for a previously generated Report for the given ReportRequest, first checking the cache
 	 */
 	@Transactional(readOnly = true)
-	@Authorized({ ReportingConstants.PRIV_VIEW_REPORTS })
+	@Authorized({ ReportingConstants.PRIV_RUN_REPORTS, ReportingConstants.PRIV_VIEW_REPORTS })
 	public String loadReportError(ReportRequest request);
 
 	/**
 	 * Loads the Log messages for a previously generated Report for the given ReportRequest, first checking the cache
 	 */
 	@Transactional(readOnly = true)
-	@Authorized({ ReportingConstants.PRIV_VIEW_REPORTS })
+	@Authorized({ ReportingConstants.PRIV_RUN_REPORTS })
 	public List<String> loadReportLog(ReportRequest request);
 
 	/**
 	 * @return the persisted Report for the given ReportRequest
 	 */
 	@Transactional(readOnly = true)
-	@Authorized({ ReportingConstants.PRIV_VIEW_REPORTS })
+	@Authorized({ ReportingConstants.PRIV_RUN_REPORTS, ReportingConstants.PRIV_VIEW_REPORTS })
 	public Report loadReport(ReportRequest request);
 
 	/**
@@ -413,7 +410,7 @@ public interface ReportService extends OpenmrsService {
 	 * {@link ReportingConstants#GLOBAL_PROPERTY_DELETE_REPORTS_AGE_IN_HOURS}
 	 */
 	@Transactional
-	@Authorized({ ReportingConstants.PRIV_MANAGE_REPORTS })
+	@Authorized({ ReportingConstants.PRIV_DELETE_REPORTS })
 	public void deleteOldReportRequests();
 
 	/**
@@ -448,7 +445,7 @@ public interface ReportService extends OpenmrsService {
 	 * @param reportDefinitionUuid the uuid of the report definition
 	 */
 	@Transactional
-	@Authorized({ ReportingConstants.PRIV_MANAGE_REPORTS })
+	@Authorized({ ReportingConstants.PRIV_DELETE_REPORTS })
 	void purgeReportRequestsForReportDefinition(String reportDefinitionUuid);
 
 	/**
@@ -456,6 +453,6 @@ public interface ReportService extends OpenmrsService {
 	 * @param reportDefinitionUuid the uuid of the report definition
 	 */
 	@Transactional
-	@Authorized({ ReportingConstants.PRIV_MANAGE_REPORTS })
+	@Authorized(value = { ReportingConstants.PRIV_DELETE_REPORTS, ReportingConstants.PRIV_MANAGE_REPORT_DEFINITIONS }, requireAll = true)
 	void purgeReportDesignsForReportDefinition(String reportDefinitionUuid);
 }
