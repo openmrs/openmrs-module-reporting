@@ -24,10 +24,16 @@ import org.openmrs.module.reporting.cohort.definition.EncounterCohortDefinition;
 import org.openmrs.module.reporting.cohort.definition.GenderCohortDefinition;
 import org.openmrs.module.reporting.cohort.definition.MappedParametersCohortDefinition;
 import org.openmrs.module.reporting.common.DurationUnit;
+import org.openmrs.module.reporting.definition.library.DocumentedDefinition;
+import org.openmrs.module.reporting.evaluation.parameter.Parameter;
 import org.openmrs.module.reporting.evaluation.parameter.Mapped;
 
+import java.io.InputStream;
+import java.lang.reflect.Method;
+import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
+import java.util.Properties;
 
 import static org.hamcrest.Matchers.hasProperty;
 import static org.hamcrest.Matchers.is;
@@ -175,5 +181,37 @@ public class BuiltInCohortDefinitionLibraryTest {
         assertThat(cd, hasParameter("activeOnOrBefore", Date.class));
         assertThat(cd, hasParameter("activatedOnOrAfter", Date.class));
         assertThat(cd, hasParameter("activatedOnOrBefore", Date.class));
+    }
+
+    @Test
+    public void testEveryDefinitionAndParameterHasAMessage() throws Exception {
+        Properties messages = new Properties();
+        InputStream in = getClass().getClassLoader().getResourceAsStream("messages.properties");
+        try {
+            messages.load(in);
+        }
+        finally {
+            in.close();
+        }
+        List<String> missing = new ArrayList<String>();
+        for (Method method : BuiltInCohortDefinitionLibrary.class.getMethods()) {
+            DocumentedDefinition documented = method.getAnnotation(DocumentedDefinition.class);
+            if (documented == null) {
+                continue;
+            }
+            String key = BuiltInCohortDefinitionLibrary.PREFIX + documented.value();
+            for (String code : new String[] { key + ".name", key + ".description" }) {
+                if (!messages.containsKey(code)) {
+                    missing.add(code);
+                }
+            }
+            CohortDefinition cd = (CohortDefinition) method.invoke(library);
+            for (Parameter parameter : cd.getParameters()) {
+                if (!messages.containsKey(parameter.getLabel())) {
+                    missing.add(documented.value() + ": " + parameter.getLabel());
+                }
+            }
+        }
+        assertTrue("Missing messages: " + missing, missing.isEmpty());
     }
 }

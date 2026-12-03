@@ -286,4 +286,47 @@ public class DrugOrderCohortDefinitionEvaluatorTest extends BaseModuleContextSen
   		Assert.assertTrue(cohort.contains(22));
   		Assert.assertEquals(4, cohort.size());
   	}
+
+  	@Test
+  	public void evaluateShouldReturnPatientsForTheBuiltInDrugOrderSearchActiveOnOrAfter() throws Exception {
+  		Cohort cohort = evaluateBuiltInDrugOrderSearch("activeOnOrAfter", DateUtil.getDateTime(2013, 12, 7));
+  		Assert.assertTrue(cohort.contains(2));
+  		Assert.assertTrue(cohort.contains(7));
+  		Assert.assertTrue(cohort.contains(21));
+  		Assert.assertTrue(cohort.contains(22));
+  		Assert.assertEquals(4, cohort.size());
+  	}
+
+  	@Test
+  	public void evaluateShouldReturnPatientsForTheBuiltInDrugOrderSearchActiveOnOrBefore() throws Exception {
+  		Cohort cohort = evaluateBuiltInDrugOrderSearch("activeOnOrBefore", DateUtil.getDateTime(2013, 12, 2));
+  		Assert.assertTrue(cohort.contains(2));
+  		Assert.assertTrue(cohort.contains(8));
+  		Assert.assertEquals(2, cohort.size());
+  	}
+
+  	@Test
+  	public void evaluateShouldReturnPatientsForTheBuiltInDrugOrderSearchActivatedOnOrAfter() throws Exception {
+  		Cohort cohort = evaluateBuiltInDrugOrderSearch("activatedOnOrAfter", DateUtil.getDateTime(2008, 8, 10));
+  		Assert.assertTrue(cohort.contains(2));
+  		Assert.assertTrue(cohort.contains(7));
+  		Assert.assertEquals(2, cohort.size());
+  	}
+
+  	@Test
+  	public void evaluateShouldReturnPatientsForTheBuiltInDrugOrderSearchActivatedOnOrBefore() throws Exception {
+  		Cohort cohort = evaluateBuiltInDrugOrderSearch("activatedOnOrBefore", DateUtil.getDateTime(2008, 8, 2));
+  		Assert.assertTrue(cohort.contains(2));
+  		Assert.assertTrue(cohort.contains(22));
+  		Assert.assertEquals(2, cohort.size());
+  	}
+
+  	private Cohort evaluateBuiltInDrugOrderSearch(String parameterName, Object value) throws Exception {
+  		Map<String, Object> parameterValues = new HashMap<String, Object>();
+  		parameterValues.put(parameterName, value);
+  		DefinitionLibraryCohortDefinition definition = new DefinitionLibraryCohortDefinition();
+  		definition.setDefinitionKey(BuiltInCohortDefinitionLibrary.PREFIX + "drugOrderSearch");
+  		definition.setParameterValues(parameterValues);
+  		return Context.getService(CohortDefinitionService.class).evaluate(definition, new EvaluationContext());
+  	}
 }
