@@ -1,15 +1,11 @@
 /**
- * The contents of this file are subject to the OpenMRS Public License
- * Version 1.0 (the "License"); you may not use this file except in
- * compliance with the License. You may obtain a copy of the License at
- * http://license.openmrs.org
+ * This Source Code Form is subject to the terms of the Mozilla Public License,
+ * v. 2.0. If a copy of the MPL was not distributed with this file, You can
+ * obtain one at http://mozilla.org/MPL/2.0/. OpenMRS is also distributed under
+ * the terms of the Healthcare Disclaimer located at http://openmrs.org/license.
  *
- * Software distributed under the License is distributed on an "AS IS"
- * basis, WITHOUT WARRANTY OF ANY KIND, either express or implied. See the
- * License for the specific language governing rights and limitations
- * under the License.
- *
- * Copyright (C) OpenMRS, LLC.  All Rights Reserved.
+ * Copyright (C) OpenMRS Inc. OpenMRS is a registered trademark and the OpenMRS
+ * graphic logo is a trademark of OpenMRS Inc.
  */
 package org.openmrs.module.reporting.definition.service;
 
@@ -23,9 +19,16 @@ import org.openmrs.module.reporting.definition.DefinitionSummary;
 import org.openmrs.module.reporting.evaluation.Definition;
 import org.openmrs.module.reporting.report.definition.ReportDefinition;
 import org.springframework.transaction.annotation.Transactional;
+import org.openmrs.module.reporting.ReportingConstants;
 
 /**
- * Interface for methods used to manage and evaluate Definitions
+ * Persists Definitions in their serialized form. It is the storage behind the definition services rather
+ * than a way around them, so the methods annotated with a bare {@link Authorized} enforce, at runtime, the
+ * privilege the definition's own {@link DefinitionService} declares for the same operation. Privileges are
+ * checked against the stored definition, and a save cannot replace a stored definition with one of another
+ * type. Purging a report definition is delegated to
+ * {@link org.openmrs.module.reporting.report.definition.service.ReportDefinitionService}, which also purges its
+ * report requests and designs.
  */
 @Transactional
 public interface SerializedDefinitionService extends OpenmrsService {
@@ -33,28 +36,28 @@ public interface SerializedDefinitionService extends OpenmrsService {
 	/**
 	 * @return all supported Definition Types
 	 */
-    @Authorized
+	@Authorized({ ReportingConstants.PRIV_MANAGE_REPORT_DEFINITIONS })
 	public <T extends Definition> List<Class<T>> getSupportedDefinitionTypes();
 	
 	/**
 	 * @param id
 	 * @return the Definition with the given id
 	 */
-    @Authorized
+	@Authorized
 	public <T extends Definition> T getDefinition(Class<T> definitionType, Integer id);
 	
 	/**
 	 * @param uuid
 	 * @return the Definition with the given uuid
 	 */
-    @Authorized
+	@Authorized
 	public <T extends Definition> T getDefinitionByUuid(Class<T> definitionType, String uuid);
 	
 	/**
 	 * @param includeRetired - if true, include retired Definitions in the returned list
 	 * @return all definitions
 	 */
-    @Authorized
+	@Authorized
 	public <T extends Definition> List<T> getAllDefinitions(Class<T> definitionType, boolean includeRetired);
 
 	/**
@@ -62,14 +65,14 @@ public interface SerializedDefinitionService extends OpenmrsService {
 	 * @param includeRetired
 	 * @return lightweight summaries of all definitions of the specified class
 	 */
-    @Authorized
+	@Authorized
 	public <T extends Definition> List<DefinitionSummary> getAllDefinitionSummaries(Class<T> definitionType, boolean includeRetired);
 	
 	/**
 	 * @param includeRetired indicates whether to also include retired Definitions in the count
 	 * @return the number of saved Cohort Definitions
 	 */
-    @Authorized
+	@Authorized
 	public <T extends Definition> int getNumberOfDefinitions(Class<T> definitionType, boolean includeRetired);
 	
 	/**
@@ -80,7 +83,7 @@ public interface SerializedDefinitionService extends OpenmrsService {
 	 * @throws APIException
 	 * @return a List<Definition> objects whose name contains the passed name
 	 */
-    @Authorized
+	@Authorized
 	public <T extends Definition> List<T> getDefinitions(Class<T> definitionType, String name, boolean exactMatchOnly) throws APIException;
 	
 	/**
@@ -88,21 +91,21 @@ public interface SerializedDefinitionService extends OpenmrsService {
 	 * @param definition
 	 * @return the Definition that was passed in
 	 */
-    @Authorized
+	@Authorized
 	public <T extends Definition> T saveDefinition(T definition);
 	
 	/**
 	 * Deletes a Definition from the database.
 	 * @param definition
 	 */
-    @Authorized
+	@Authorized
 	public <T extends Definition> void purgeDefinition(T definition);
 	
 	/**
 	 * Deletes a Definition from the database with the given uuid
 	 * @param uuid
 	 */
-    @Authorized
+	@Authorized
 	public void purgeDefinition(String uuid);
 	
 	/**
@@ -110,15 +113,15 @@ public interface SerializedDefinitionService extends OpenmrsService {
 	 * @return the SerializedObject with this uuid
 	 */
     @Authorized
-    public SerializedObject getSerializedDefinitionByUuid(String uuid);
+	public SerializedObject getSerializedDefinitionByUuid(String uuid);
     
     /**
      * Returns all invalid SerializedObject Definitions, regardless of type
      * @param includeRetired indicates whether to also include retired Definitions in the count
      * @return the SerializedObjects that cannot be deserialized
      */
-    @Authorized
-    public List<SerializedObject> getInvalidDefinitions(boolean includeRetired);
+    @Authorized({ ReportingConstants.PRIV_MANAGE_REPORT_DEFINITIONS })
+	public List<SerializedObject> getInvalidDefinitions(boolean includeRetired);
 	
 	/**
 	 * @param definitionType the type of Definition
@@ -126,13 +129,13 @@ public interface SerializedDefinitionService extends OpenmrsService {
 	 * @return the SerializedObjects that cannot be deserialized
 	 */
     @Authorized
-    public <T extends Definition> List<SerializedObject> getInvalidDefinitions(Class<T> definitionType, boolean includeRetired);
+	public <T extends Definition> List<SerializedObject> getInvalidDefinitions(Class<T> definitionType, boolean includeRetired);
     
 	/**
 	 * @param serializedDefinition the SerializedObject definition to save
 	 * @return the SerializedObject
 	 */
     @Authorized
-    public void saveSerializedDefinition(SerializedObject serializedDefinition);
+	public void saveSerializedDefinition(SerializedObject serializedDefinition);
 
 }

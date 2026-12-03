@@ -1,15 +1,11 @@
 /**
- * The contents of this file are subject to the OpenMRS Public License
- * Version 1.0 (the "License"); you may not use this file except in
- * compliance with the License. You may obtain a copy of the License at
- * http://license.openmrs.org
+ * This Source Code Form is subject to the terms of the Mozilla Public License,
+ * v. 2.0. If a copy of the MPL was not distributed with this file, You can
+ * obtain one at http://mozilla.org/MPL/2.0/. OpenMRS is also distributed under
+ * the terms of the Healthcare Disclaimer located at http://openmrs.org/license.
  *
- * Software distributed under the License is distributed on an "AS IS"
- * basis, WITHOUT WARRANTY OF ANY KIND, either express or implied. See the
- * License for the specific language governing rights and limitations
- * under the License.
- *
- * Copyright (C) OpenMRS, LLC.  All Rights Reserved.
+ * Copyright (C) OpenMRS Inc. OpenMRS is a registered trademark and the OpenMRS
+ * graphic logo is a trademark of OpenMRS Inc.
  */
 package org.openmrs.module.reporting.definition.service;
 
@@ -17,17 +13,26 @@ import org.apache.commons.logging.Log;
 import org.apache.commons.logging.LogFactory;
 import org.openmrs.OpenmrsObject;
 import org.openmrs.annotation.Authorized;
+import org.openmrs.api.APIAuthenticationException;
+import org.openmrs.api.APIException;
 import org.openmrs.api.context.Context;
 import org.openmrs.api.db.SerializedObject;
 import org.openmrs.api.db.SerializedObjectDAO;
 import org.openmrs.api.impl.BaseOpenmrsService;
 import org.openmrs.module.reporting.ExceptionUtil;
+import org.openmrs.module.reporting.ReportingConstants;
+import org.openmrs.module.reporting.definition.DefinitionContext;
 import org.openmrs.module.reporting.definition.DefinitionSummary;
 import org.openmrs.module.reporting.evaluation.Definition;
+import org.openmrs.module.reporting.report.definition.ReportDefinition;
+import org.openmrs.module.reporting.report.definition.service.ReportDefinitionService;
 import org.openmrs.serialization.OpenmrsSerializer;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.ClassUtils;
 
+import java.lang.reflect.Method;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.Date;
@@ -44,7 +49,7 @@ public class SerializedDefinitionServiceImpl extends BaseOpenmrsService implemen
     //****************
     // Constructor
     //****************
-	private SerializedDefinitionServiceImpl() { }
+	public SerializedDefinitionServiceImpl() { }
 	
     //****************
     // Properties
@@ -106,6 +111,7 @@ public class SerializedDefinitionServiceImpl extends BaseOpenmrsService implemen
      */
     @Authorized
     public <T extends Definition> T getDefinition(Class<T> definitionType, Integer id) {
+    	checkDomainPrivilege(definitionType, READ);
     	SerializedObject so = dao.getSerializedObject(id);
     	try {
     		return dao.convertSerializedObject(definitionType, so);
@@ -122,6 +128,7 @@ public class SerializedDefinitionServiceImpl extends BaseOpenmrsService implemen
      */
     @Authorized
     public <T extends Definition> T getDefinitionByUuid(Class<T> definitionType, String uuid) {
+    	checkDomainPrivilege(definitionType, READ);
     	SerializedObject so = dao.getSerializedObjectByUuid(uuid);
     	try {
     		return dao.convertSerializedObject(definitionType, so);
@@ -138,6 +145,7 @@ public class SerializedDefinitionServiceImpl extends BaseOpenmrsService implemen
      */
     @Authorized
     public <T extends Definition> List<T> getAllDefinitions(Class<T> definitionType, boolean includeRetired) {
+    	checkDomainPrivilege(definitionType, READ);
     	List<T> ret = new ArrayList<T>();
     	for (SerializedObject so : dao.getAllSerializedObjects(definitionType, includeRetired)) {
         	try {
@@ -157,6 +165,7 @@ public class SerializedDefinitionServiceImpl extends BaseOpenmrsService implemen
     @Authorized
     public <T extends Definition> List<DefinitionSummary> getAllDefinitionSummaries(Class<T> definitionType,
                                                                                     boolean includeRetired) {
+    	checkDomainPrivilege(definitionType, READ);
     	List<DefinitionSummary> ret = new ArrayList<DefinitionSummary>();
     	for (SerializedObject so : dao.getAllSerializedObjects(definitionType, includeRetired)) {
     		ret.add(new DefinitionSummary(so));
@@ -176,7 +185,7 @@ public class SerializedDefinitionServiceImpl extends BaseOpenmrsService implemen
     public List<SerializedObject> getInvalidDefinitions(boolean includeRetired) {
     	List<SerializedObject> ret = new ArrayList<SerializedObject>();
     	for (Class<Definition> clazz : getSupportedDefinitionTypes()) {
-    		ret.addAll(getInvalidDefinitions(clazz, includeRetired));
+    		ret.addAll(findInvalidDefinitions(clazz, includeRetired));
     	}
     	return ret;
     }
@@ -186,6 +195,11 @@ public class SerializedDefinitionServiceImpl extends BaseOpenmrsService implemen
      */
     @Authorized
     public <T extends Definition> List<SerializedObject> getInvalidDefinitions(Class<T> definitionType, boolean includeRetired) {
+    	checkDomainPrivilege(definitionType, READ);
+    	return findInvalidDefinitions(definitionType, includeRetired);
+    }
+
+    private List<SerializedObject> findInvalidDefinitions(Class<? extends Definition> definitionType, boolean includeRetired) {
     	List<SerializedObject> ret = new ArrayList<SerializedObject>();
     	for (SerializedObject so : dao.getAllSerializedObjects(definitionType, includeRetired)) {
         	try {
@@ -204,6 +218,7 @@ public class SerializedDefinitionServiceImpl extends BaseOpenmrsService implemen
      */
     @Authorized
 	public <T extends Definition> int getNumberOfDefinitions(Class<T> definitionType, boolean includeRetired) {
+    	checkDomainPrivilege(definitionType, READ);
 		return dao.getAllSerializedObjects(definitionType, includeRetired).size();
 	}
 
@@ -212,6 +227,7 @@ public class SerializedDefinitionServiceImpl extends BaseOpenmrsService implemen
      */
     @Authorized
 	public <T extends Definition> List<T> getDefinitions(Class<T> definitionType, String name, boolean exactMatchOnly) {
+    	checkDomainPrivilege(definitionType, READ);
     	List<T> ret = new ArrayList<T>();
     	for (SerializedObject so : dao.getAllSerializedObjectsByName(definitionType, name, exactMatchOnly)) {
         	try {
@@ -230,6 +246,8 @@ public class SerializedDefinitionServiceImpl extends BaseOpenmrsService implemen
 	 */
     @Authorized
     public <T extends Definition> T saveDefinition(T definition) {
+    	checkDomainPrivilege(definition.getClass(), SAVE);
+    	checkTypeUnchanged(definition);
     	//TODO This setting of audit fields can be safely removed after TRUNK-3876 is fixed.
 		//check if existing definition
 		if (definition.getId() != null) {
@@ -254,24 +272,41 @@ public class SerializedDefinitionServiceImpl extends BaseOpenmrsService implemen
      */
     @Authorized
     public <T extends Definition> void purgeDefinition(T definition) {
-    	dao.purgeObject(definition.getId());
+    	purge(dao.getSerializedObject(definition.getId()));
     }
-    
-	/** 
+
+	/**
 	 * @see SerializedDefinitionService#purgeDefinition(String)
 	 */
     @Authorized
 	public void purgeDefinition(String uuid) {
-		SerializedObject obj = dao.getSerializedObjectByUuid(uuid);
-		dao.purgeObject(obj.getId());
+		purge(dao.getSerializedObjectByUuid(uuid));
 	}
+
+    /**
+     * Purges the stored row, whatever the caller claimed it was. Report definitions are handed to
+     * ReportDefinitionService, which enforces its own privileges and also purges their report requests and designs.
+     */
+    private void purge(SerializedObject serializedDefinition) {
+    	Class<?> type = typeOf(serializedDefinition);
+    	if (type != null && ReportDefinition.class.isAssignableFrom(type)) {
+    		Context.getService(ReportDefinitionService.class).purgeDefinition(serializedDefinition.getUuid());
+    		return;
+    	}
+    	checkDomainPrivilege(type, PURGE);
+    	dao.purgeObject(serializedDefinition.getId());
+    }
 
 	/** 
 	 * @see SerializedDefinitionService#getSerializedDefinitionByUuid(String)
 	 */
     @Authorized
 	public SerializedObject getSerializedDefinitionByUuid(String uuid) {
-		return dao.getSerializedObjectByUuid(uuid);
+		SerializedObject obj = dao.getSerializedObjectByUuid(uuid);
+		if (obj != null) {
+			checkDomainPrivilege(typeOf(obj), READ);
+		}
+		return obj;
 	}
 
 	/** 
@@ -280,6 +315,112 @@ public class SerializedDefinitionServiceImpl extends BaseOpenmrsService implemen
     @Authorized
 	public void saveSerializedDefinition(SerializedObject serializedDefinition) {
 		Definition d = dao.convertSerializedObject(Definition.class, serializedDefinition);
+		checkDomainPrivilege(d.getClass(), SAVE);
+		checkTypeUnchanged(d);
 		dao.saveObject(d);
 	}
+
+    //****************
+    // Domain privileges
+    //****************
+
+    /** The {@link DefinitionService} methods whose privileges this service's reads, saves and purges enforce. */
+    private static final String READ = "getDefinitionByUuid";
+
+    private static final String SAVE = "saveDefinition";
+
+    private static final String PURGE = "purgeDefinition";
+
+    /**
+     * Saves overwrite the row with the definition's id, so a definition may not be saved over a row of another
+     * type: the privilege checked for the definition's own type would not cover the definition it replaces.
+     */
+    private void checkTypeUnchanged(Definition definition) {
+    	if (definition.getId() == null) {
+    		return;
+    	}
+    	SerializedObject existing = dao.getSerializedObject(definition.getId());
+    	Class<?> type = dao.getRegisteredTypeForObject(definition);
+    	if (existing != null && (type == null || !type.getName().equals(existing.getType()))) {
+    		throw new APIException("Cannot save a " + definition.getClass().getName() + " over the "
+    		        + existing.getType() + " with id " + definition.getId());
+    	}
+    }
+
+    /**
+     * Enforces the privilege that the {@link DefinitionService} for {@code definitionType} declares on its
+     * {@code operation} method, as the authorization advice would for a call to that method. A type with no
+     * registered service, or one that cannot be resolved, requires Manage Report Definitions.
+     */
+    private void checkDomainPrivilege(Class<?> definitionType, String operation) {
+    	Authorized authorized = domainAuthorization(definitionType, operation);
+    	if (authorized == null) {
+    		requirePrivileges(new String[] { ReportingConstants.PRIV_MANAGE_REPORT_DEFINITIONS }, true);
+    	}
+    	else {
+    		requirePrivileges(authorized.value(), authorized.requireAll());
+    	}
+    }
+
+    @SuppressWarnings({ "unchecked", "rawtypes" })
+    private Authorized domainAuthorization(Class<?> definitionType, String operation) {
+    	if (definitionType == null || !Definition.class.isAssignableFrom(definitionType)) {
+    		return null;
+    	}
+    	DefinitionService<?> service;
+    	try {
+    		service = DefinitionContext.getDefinitionService((Class) definitionType);
+    	}
+    	catch (IllegalArgumentException e) {
+    		return null;
+    	}
+    	// the registered service is a proxy; the annotations the advice enforces are on its most specific
+    	// DefinitionService interface, including the ones javac copies onto the bridges for generic methods
+    	Class<?> serviceInterface = null;
+    	for (Class<?> candidate : ClassUtils.getAllInterfacesForClass(service.getClass())) {
+    		if (DefinitionService.class.isAssignableFrom(candidate)
+    		        && (serviceInterface == null || serviceInterface.isAssignableFrom(candidate))) {
+    			serviceInterface = candidate;
+    		}
+    	}
+    	try {
+    		Method method = READ.equals(operation) ? serviceInterface.getMethod(operation, String.class)
+    		        : serviceInterface.getMethod(operation, Definition.class);
+    		return method.getAnnotation(Authorized.class);
+    	}
+    	catch (NoSuchMethodException e) {
+    		return null;
+    	}
+    }
+
+    /** Mirrors core's AuthorizationAdvice: no privileges means any authenticated user. */
+    private void requirePrivileges(String[] privileges, boolean requireAll) {
+    	if (privileges.length == 0) {
+    		if (!Context.isAuthenticated()) {
+    			throw new APIAuthenticationException("Authentication required");
+    		}
+    		return;
+    	}
+    	for (String privilege : privileges) {
+    		boolean held = Context.hasPrivilege(privilege);
+    		if (held && !requireAll) {
+    			return;
+    		}
+    		if (!held && requireAll) {
+    			throw new APIAuthenticationException("Privileges required: " + Arrays.toString(privileges));
+    		}
+    	}
+    	if (!requireAll) {
+    		throw new APIAuthenticationException("Privileges required: " + Arrays.toString(privileges));
+    	}
+    }
+
+    private Class<?> typeOf(SerializedObject serializedObject) {
+    	try {
+    		return Context.loadClass(serializedObject.getType());
+    	}
+    	catch (ClassNotFoundException e) {
+    		return null;
+    	}
+    }
 }
