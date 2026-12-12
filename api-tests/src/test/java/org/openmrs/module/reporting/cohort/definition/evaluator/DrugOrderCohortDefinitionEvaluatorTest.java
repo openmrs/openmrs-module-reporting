@@ -25,6 +25,7 @@ import org.openmrs.module.reporting.cohort.definition.DrugOrderCohortDefinition;
 import org.openmrs.module.reporting.cohort.definition.service.CohortDefinitionService;
 import org.openmrs.module.reporting.common.DateUtil;
 import org.openmrs.module.reporting.common.Match;
+import org.openmrs.module.reporting.evaluation.EvaluationContext;
 import org.openmrs.test.BaseModuleContextSensitiveTest;
 
 import java.util.ArrayList;
@@ -259,5 +260,68 @@ public class DrugOrderCohortDefinitionEvaluatorTest extends BaseModuleContextSen
   		Assert.assertTrue(cohort.contains(22));
   		Assert.assertEquals(5, cohort.size());
 
+  	}
+
+  	@Test
+  	public void evaluateShouldReturnAllPatientsThatHaveTakenAllListedDrugConcepts() throws Exception {
+  		cohortDefinition.setDrugConcepts(getConcepts(88, 792));
+  		cohortDefinition.setWhich(Match.ALL);
+  		Cohort cohort = Context.getService(CohortDefinitionService.class).evaluate(cohortDefinition, null);
+  		Assert.assertEquals(1, cohort.size());
+  		Assert.assertTrue(cohort.contains(2));
+  	}
+
+  	@Test
+  	public void evaluateShouldMatchAllDrugSetsAndDrugConceptsWhenBothAreSet() throws Exception {
+  		cohortDefinition.setDrugSets(getConcepts(88, 792));
+  		cohortDefinition.setDrugConcepts(getConcepts(88));
+  		cohortDefinition.setWhich(Match.ALL);
+  		Cohort cohort = Context.getService(CohortDefinitionService.class).evaluate(cohortDefinition, null);
+  		Assert.assertEquals(1, cohort.size());
+  		Assert.assertTrue(cohort.contains(2));
+
+  		// no patient has taken all three
+  		cohortDefinition.setDrugConcepts(getConcepts(3));
+  		cohort = Context.getService(CohortDefinitionService.class).evaluate(cohortDefinition, null);
+  		Assert.assertEquals(0, cohort.size());
+  	}
+
+  	@Test
+  	public void evaluateShouldApplyDrugFilterWithActiveOnOrBefore() throws Exception {
+  		// order 4 for patient 2 expired in 2007, but it is for concept 88
+  		cohortDefinition.setActiveOnOrBefore(DateUtil.getDateTime(2008, 1, 1));
+  		cohortDefinition.setDrugSets(getConcepts(88));
+  		Cohort cohort = Context.getService(CohortDefinitionService.class).evaluate(cohortDefinition, null);
+  		Assert.assertEquals(1, cohort.size());
+  		Assert.assertTrue(cohort.contains(2));
+
+  		cohortDefinition.setDrugSets(getConcepts(3));
+  		cohort = Context.getService(CohortDefinitionService.class).evaluate(cohortDefinition, null);
+  		Assert.assertEquals(0, cohort.size());
+  	}
+
+  	@Test
+  	public void evaluateShouldApplyBaseCohortWithActiveOnOrBefore() throws Exception {
+  		EvaluationContext context = new EvaluationContext();
+  		context.setBaseCohort(new Cohort("7"));
+  		cohortDefinition.setActiveOnOrBefore(DateUtil.getDateTime(2008, 1, 1));
+  		Cohort cohort = Context.getService(CohortDefinitionService.class).evaluate(cohortDefinition, context);
+  		Assert.assertEquals(0, cohort.size());
+  	}
+
+  	@Test
+  	public void evaluateShouldIgnoreVoidedOrdersWithActiveOnOrBefore() throws Exception {
+  		Context.getAdministrationService().executeSQL("update orders set voided = true where patient_id = 2", false);
+  		cohortDefinition.setActiveOnOrBefore(DateUtil.getDateTime(2008, 1, 1));
+  		Cohort cohort = Context.getService(CohortDefinitionService.class).evaluate(cohortDefinition, null);
+  		Assert.assertEquals(0, cohort.size());
+  	}
+
+  	private List<Concept> getConcepts(Integer... conceptIds) {
+  		List<Concept> concepts = new ArrayList<Concept>();
+  		for (Integer conceptId : conceptIds) {
+  			concepts.add(Context.getConceptService().getConcept(conceptId));
+  		}
+  		return concepts;
   	}
 }
