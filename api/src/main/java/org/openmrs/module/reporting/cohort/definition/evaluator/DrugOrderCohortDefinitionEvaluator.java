@@ -11,6 +11,7 @@
 package org.openmrs.module.reporting.cohort.definition.evaluator;
 
 import org.openmrs.Cohort;
+import org.openmrs.Concept;
 import org.openmrs.DrugOrder;
 import org.openmrs.annotation.Handler;
 import org.openmrs.module.reporting.cohort.EvaluatedCohort;
@@ -23,7 +24,9 @@ import org.openmrs.module.reporting.evaluation.querybuilder.HqlQueryBuilder;
 import org.openmrs.module.reporting.evaluation.service.EvaluationService;
 import org.springframework.beans.factory.annotation.Autowired;
 
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 @Handler(supports = { DrugOrderCohortDefinition.class })
 public class DrugOrderCohortDefinitionEvaluator implements CohortDefinitionEvaluator {
@@ -51,11 +54,6 @@ public class DrugOrderCohortDefinitionEvaluator implements CohortDefinitionEvalu
 	    	if (drugOrderCohortDefinition.getWhich() == Match.ANY) {
 		    	query.whereInAny("drugOrder.concept", drugOrderCohortDefinition.getDrugSets().toArray());
 	    	} 
-	    	else if (drugOrderCohortDefinition.getWhich() == Match.ALL) {
-		    	query.whereIn("drugOrder.concept", drugOrderCohortDefinition.getDrugSets());
-		    	query.groupBy(
-			        		"drugOrder.patient.patientId" + " having count(distinct drugOrder.concept.conceptId) = " + drugOrderCohortDefinition.getDrugSets().size());
-	    	} 
 	    	else if (drugOrderCohortDefinition.getWhich() == Match.NONE) {
 		    	query.whereNotInAny("drugOrder.concept", drugOrderCohortDefinition.getDrugSets());
 	    	}
@@ -65,14 +63,24 @@ public class DrugOrderCohortDefinitionEvaluator implements CohortDefinitionEvalu
 	    	if (drugOrderCohortDefinition.getWhich() == Match.ANY) {
 	    		query.whereInAny("drugOrder.concept", drugOrderCohortDefinition.getDrugConcepts().toArray());
 	    	} 
-	    	else if (drugOrderCohortDefinition.getWhich() == Match.ALL) {
-	    		query.whereIn("drugOrder.concept", drugOrderCohortDefinition.getDrugConcepts());
-	    		query.groupBy(
-	    				"drugOrder.patient.patientId" + " having count(distinct drugOrder.concept.conceptId) = " + drugOrderCohortDefinition.getDrugSets().size());
-	    	} 
 	    	else if (drugOrderCohortDefinition.getWhich() == Match.NONE) {
 	    		query.whereNotInAny("drugOrder.concept", drugOrderCohortDefinition.getDrugConcepts());
 	    	}
+	    }
+	
+	    // drugSets and drugConcepts both filter on the order's concept, so match all of them in a single "having"
+	    if (drugOrderCohortDefinition.getWhich() == Match.ALL
+	    		&& (drugOrderCohortDefinition.getDrugSets() != null || drugOrderCohortDefinition.getDrugConcepts() != null)) {
+	    	Set<Concept> concepts = new HashSet<Concept>();
+	    	if (drugOrderCohortDefinition.getDrugSets() != null) {
+	    		concepts.addAll(drugOrderCohortDefinition.getDrugSets());
+	    	}
+	    	if (drugOrderCohortDefinition.getDrugConcepts() != null) {
+	    		concepts.addAll(drugOrderCohortDefinition.getDrugConcepts());
+	    	}
+	    	query.whereIn("drugOrder.concept", concepts);
+	    	query.groupBy(
+	    			"drugOrder.patient.patientId" + " having count(distinct drugOrder.concept.conceptId) = " + concepts.size());
 	    }
 	
 	    if (drugOrderCohortDefinition.getDrugs() != null) {
@@ -95,9 +103,11 @@ public class DrugOrderCohortDefinitionEvaluator implements CohortDefinitionEvalu
     	
     	if (drugOrderCohortDefinition.getActiveOnOrBefore() != null) {
 	    	query.whereNotNull("drugOrder.dateActivated").and()
+	    		 .startGroup()
 	    		 .whereLessOrEqualTo("drugOrder.dateStopped", drugOrderCohortDefinition.getActiveOnOrBefore())
 	    		 .or()
-	    		 .whereLessOrEqualTo("drugOrder.autoExpireDate", drugOrderCohortDefinition.getActiveOnOrBefore());
+	    		 .whereLessOrEqualTo("drugOrder.autoExpireDate", drugOrderCohortDefinition.getActiveOnOrBefore())
+	    		 .endGroup();
     	}
     	
     	query.whereNotNull("drugOrder.dateActivated").and()
