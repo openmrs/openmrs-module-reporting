@@ -22,7 +22,10 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 
 import java.io.File;
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Date;
 import java.util.List;
 import java.util.Properties;
 
@@ -30,6 +33,7 @@ import static org.hamcrest.CoreMatchers.endsWith;
 import static org.hamcrest.CoreMatchers.hasItems;
 import static org.hamcrest.CoreMatchers.is;
 import static org.hamcrest.CoreMatchers.notNullValue;
+import static org.hamcrest.CoreMatchers.nullValue;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.junit.Assert.assertTrue;
 import static org.openmrs.module.reporting.config.ReportLoader.getReportingDescriptorsConfigurationDir;
@@ -123,6 +127,71 @@ public class ReportLoaderIntegrationTest extends BaseModuleContextSensitiveTest 
         assertThat(females.size(), is(rptFemales.size()));
         assertTrue(males.containsAll(rptMales));
         assertTrue(females.containsAll(rptFemales));
+    }
+
+    @Test
+    public void shouldMapAParameterWithAnExpressionDefaultToTheReportParameter() throws Exception {
+        ReportDefinition rd = ReportLoader.constructReportDefinition(descriptorWithEndDate("${end_of_today}"));
+
+        Mapped<? extends DataSetDefinition> mapped = rd.getDataSetDefinitions().get("persons");
+        assertThat(mapped.getParameterMappings().get("endDate"), is((Object) "${endDate}"));
+        assertThat(mapped.getParameterizable().getParameter("endDate").getDefaultValue(), nullValue());
+        assertThat(rd.getParameter("endDate").getDefaultValue(), is((Object) "${end_of_today}"));
+    }
+
+    @Test
+    public void shouldPassTheCallersValueOfAParameterWithAnExpressionDefaultToTheDataSet() throws Exception {
+        ReportDefinition rd = ReportLoader.constructReportDefinition(descriptorWithEndDate("${end_of_today}"));
+        Date endDate = new SimpleDateFormat("yyyy-MM-dd").parse("2020-01-31");
+        EvaluationContext context = new EvaluationContext();
+        context.addParameterValue("endDate", endDate);
+
+        EvaluationContext dataSetContext = EvaluationContext.cloneForChild(context, rd.getDataSetDefinitions().get("persons"));
+
+        assertThat(dataSetContext.getParameterValue("endDate"), is((Object) endDate));
+    }
+
+    @Test
+    public void shouldFixAParameterWithADateDefaultToThatDate() throws Exception {
+        ReportDefinition rd = ReportLoader.constructReportDefinition(descriptorWithEndDate("2020-01-31"));
+
+        Date expected = new SimpleDateFormat("yyyy-MM-dd").parse("2020-01-31");
+        Mapped<? extends DataSetDefinition> mapped = rd.getDataSetDefinitions().get("persons");
+        assertThat(mapped.getParameterMappings().get("endDate"), is((Object) expected));
+        assertThat(mapped.getParameterizable().getParameter("endDate").getDefaultValue(), nullValue());
+        assertThat(rd.getParameter("endDate").getDefaultValue(), is((Object) expected));
+    }
+
+    @Test
+    public void shouldFixATextParameterWithAnExpressionDefaultToThatExpression() throws Exception {
+        ReportDefinition rd = ReportLoader.constructReportDefinition(descriptorWithEndDate("java.lang.String", "${generatedBy}"));
+
+        Mapped<? extends DataSetDefinition> mapped = rd.getDataSetDefinitions().get("persons");
+        assertThat(mapped.getParameterMappings().get("endDate"), is((Object) "${generatedBy}"));
+    }
+
+    private ReportDescriptor descriptorWithEndDate(String value) {
+        return descriptorWithEndDate("java.util.Date", value);
+    }
+
+    private ReportDescriptor descriptorWithEndDate(String type, String value) {
+        ParameterDescriptor endDate = new ParameterDescriptor();
+        endDate.setKey("endDate");
+        endDate.setType(type);
+        endDate.setValue(value);
+        endDate.setRequired(false);
+
+        DataSetDescriptor persons = new DataSetDescriptor();
+        persons.setKey("persons");
+        persons.setType("sql");
+        persons.setConfig("sql/persons.sql");
+
+        ReportDescriptor descriptor = new ReportDescriptor();
+        descriptor.setName("Expression default");
+        descriptor.setPath(new File(getReportingDescriptorsConfigurationDir()));
+        descriptor.setParameters(Collections.singletonList(endDate));
+        descriptor.setDatasets(Collections.singletonList(persons));
+        return descriptor;
     }
 
     @Test

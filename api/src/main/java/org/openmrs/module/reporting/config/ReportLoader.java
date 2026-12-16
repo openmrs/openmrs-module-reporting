@@ -19,6 +19,7 @@ import org.openmrs.module.reporting.common.ContentType;
 import org.openmrs.module.reporting.common.ObjectUtil;
 import org.openmrs.module.reporting.config.factory.DataSetFactory;
 import org.openmrs.module.reporting.dataset.definition.DataSetDefinition;
+import org.openmrs.module.reporting.evaluation.EvaluationUtil;
 import org.openmrs.module.reporting.evaluation.parameter.Mapped;
 import org.openmrs.module.reporting.evaluation.parameter.Parameter;
 import org.openmrs.module.reporting.report.ReportDesign;
@@ -167,7 +168,7 @@ public class ReportLoader {
         Object ret = null;
         try {
             if (stringVal != null) {
-                if (parameterType == String.class) {
+                if (parameterType == String.class || EvaluationUtil.isExpression(stringVal)) {
                     return stringVal;
                 }
                 else if (parameterType == Date.class) {
@@ -207,12 +208,12 @@ public class ReportLoader {
         for (Parameter reportParameter : rd.getParameters()) {
             Parameter parameter = new Parameter(reportParameter);
             mappedDsd.getParameterizable().addParameter(parameter);
-            if (parameter.getDefaultValue() != null) {
+            if (parameter.getDefaultValue() != null && !isOverridableDefault(parameter)) {
                 mappedDsd.addParameterMapping(parameter.getName(), parameter.getDefaultValue());
-                parameter.setDefaultValue(null);
             } else {
                 mappedDsd.addParameterMapping(parameter.getName(), "${" + parameter.getName() + "}");
             }
+            parameter.setDefaultValue(null);
         }
 
         // Next, if any data set parameters specify values for report parameters, or are new parameters, add these
@@ -238,6 +239,15 @@ public class ReportLoader {
         }
 
         rd.addDataSetDefinition(dataSetDescriptor.getKey(), mappedDsd);
+    }
+
+    /**
+     * @return true for a non-text parameter whose default is an expression such as ${end_of_today}, which a caller's
+     *     value overrides instead of the data set being fixed to it
+     */
+    private static boolean isOverridableDefault(Parameter parameter) {
+        Object value = parameter.getDefaultValue();
+        return parameter.getType() != String.class && value instanceof String && EvaluationUtil.isExpression((String) value);
     }
 
     public static List<ReportDesign> constructReportDesigns(ReportDefinition reportDefinition, ReportDescriptor reportDescriptor) {

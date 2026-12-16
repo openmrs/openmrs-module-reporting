@@ -9,6 +9,7 @@ import org.openmrs.module.reporting.report.renderer.ReportDesignRenderer;
 
 import java.io.File;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 
@@ -110,6 +111,18 @@ public class ReportLoaderTest {
         assertThat(parameters.get(2).getName(), is("location"));
         assertThat(parameters.get(2).getType().getName(), is("org.openmrs.Location"));
 
+    }
+
+    @Test
+    public void shouldKeepAnExpressionValueAsTheDefaultOfADateParameter() {
+        ParameterDescriptor endDate = new ParameterDescriptor();
+        endDate.setKey("endDate");
+        endDate.setType("java.util.Date");
+        endDate.setValue("${end_of_today}");
+
+        List<Parameter> parameters = ReportLoader.constructParameters(Collections.singletonList(endDate));
+
+        assertThat(parameters.get(0).getDefaultValue(), is((Object) "${end_of_today}"));
     }
 
     @Test
