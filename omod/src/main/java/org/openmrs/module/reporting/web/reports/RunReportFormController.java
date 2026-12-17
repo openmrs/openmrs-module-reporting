@@ -85,7 +85,7 @@ public class RunReportFormController extends SimpleFormController implements Val
 			Set<String> requiredParams = new HashSet<String>();
 			if (reportDefinition.getParameters() != null) {
 				for (Parameter parameter : reportDefinition.getParameters()) {
-					if (parameter.isRequired() && parameter.getDefaultValue() == null) {
+					if (parameter.isRequired() && !hasExpressionDefault(parameter)) {
 						requiredParams.add(parameter.getName());
 					}
 				}
@@ -175,7 +175,7 @@ public class RunReportFormController extends SimpleFormController implements Val
 				ReportDefinition reportDefinition = rds.getDefinitionByUuid(uuid);
 				command.setReportDefinition(reportDefinition);
 				for (Parameter p : reportDefinition.getParameters()) {
-					if (p.getDefaultValue() != null && !EvaluationUtil.isExpression(p.getDefaultValue().toString())) {
+					if (p.getDefaultValue() != null && !hasExpressionDefault(p)) {
 						command.getUserEnteredParams().put(p.getName(), p.getDefaultValue());
 					}
 				}
@@ -217,6 +217,9 @@ public class RunReportFormController extends SimpleFormController implements Val
 						errors.rejectValue("userEnteredParams[" + parameter.getName() + "]", ex.getMessage());
 					}
 				}
+				else if (parameter.getDefaultValue() != null && !hasExpressionDefault(parameter)) {
+					params.put(parameter.getName(), null);
+				}
 			}
 		}
 		
@@ -251,6 +254,17 @@ public class RunReportFormController extends SimpleFormController implements Val
 		return new ModelAndView(new RedirectView("../reports/reportHistoryOpen.form?uuid="+rr.getUuid()));
 	}
 	
+	/**
+	 * The form fills in a parameter's default unless it is an expression, which is left for the evaluation to resolve.
+	 *
+	 * @param parameter the parameter to check
+	 * @return whether the parameter has a default value that is an expression
+	 */
+	private boolean hasExpressionDefault(Parameter parameter) {
+		Object defaultValue = parameter.getDefaultValue();
+		return defaultValue != null && EvaluationUtil.isExpression(defaultValue.toString());
+	}
+
 	/**
 	 * @see org.springframework.web.servlet.mvc.SimpleFormController#referenceData(javax.servlet.http.HttpServletRequest)
 	 */

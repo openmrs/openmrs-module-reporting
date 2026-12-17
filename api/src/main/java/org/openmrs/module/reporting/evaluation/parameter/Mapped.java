@@ -21,6 +21,7 @@ import java.io.Serializable;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 /**
@@ -151,7 +152,7 @@ public class Mapped<T extends Parameterizable> implements Serializable {
 				keys.addAll(this.getParameterMappings().keySet());
 				if (m.getParameterMappings().size() == keys.size() && this.getParameterMappings().size() == keys.size()) {
 					for (String key : keys) {
-						if (!m.getParameterMappings().get(key).equals(this.getParameterMappings().get(key))) {
+						if (!Objects.equals(m.getParameterMappings().get(key), this.getParameterMappings().get(key))) {
 							return false;
 						}
 					}

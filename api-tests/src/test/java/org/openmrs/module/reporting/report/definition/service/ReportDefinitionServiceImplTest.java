@@ -26,14 +26,19 @@ import org.openmrs.module.reporting.evaluation.parameter.Parameter;
 import org.openmrs.module.reporting.evaluation.parameter.ParameterException;
 import org.openmrs.module.reporting.evaluation.parameter.ParameterizableUtil;
 import org.openmrs.module.reporting.report.ReportData;
+import org.openmrs.module.reporting.report.ReportRequest;
+import org.openmrs.module.reporting.report.ReportRequest.Priority;
 import org.openmrs.module.reporting.report.ReportRequest.Status;
 import org.openmrs.module.reporting.report.definition.ReportDefinition;
+import org.openmrs.module.reporting.report.renderer.CsvReportRenderer;
+import org.openmrs.module.reporting.report.renderer.RenderingMode;
 import org.openmrs.module.reporting.report.service.ReportService;
 import org.openmrs.test.BaseModuleContextSensitiveTest;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import java.util.Date;
 import java.util.HashMap;
+import java.util.Map;
 
 import static org.hamcrest.Matchers.greaterThan;
 import static org.hamcrest.Matchers.hasSize;
@@ -170,6 +175,28 @@ public class ReportDefinitionServiceImplTest extends BaseModuleContextSensitiveT
 
 		ReportData data = reportDefinitionService.evaluate(rd, context);
 
+		assertThat(data.getContext().getParameterValue("endDate"), nullValue());
+	}
+
+	@Test
+	public void evaluate_shouldKeepTheNullValueASavedRequestGaveAParameterWithADefault() throws Exception {
+		ReportDefinition rd = personsCreatedBeforeEndDate(null);
+		rd.setName("Persons created before the end date");
+		rd.getParameter("endDate").setDefaultValue(DateUtil.getDateTime(2000, 1, 1));
+		reportDefinitionService.saveDefinition(rd);
+		Map<String, Object> mappings = new HashMap<String, Object>();
+		mappings.put("endDate", null);
+		RenderingMode mode = new RenderingMode(new CsvReportRenderer(), "CSV", null, 100);
+		ReportRequest request = new ReportRequest(new Mapped<ReportDefinition>(rd, mappings), null, mode, Priority.NORMAL, null);
+		request.setStatus(Status.COMPLETED);
+		reportService.saveReportRequest(request);
+		Context.flushSession();
+		Context.clearSession();
+
+		Mapped<ReportDefinition> saved = reportService.getReportRequestByUuid(request.getUuid()).getReportDefinition();
+		ReportData data = reportDefinitionService.evaluate(saved, new EvaluationContext());
+
+		assertThat(saved.getParameterMappings().containsKey("endDate"), is(true));
 		assertThat(data.getContext().getParameterValue("endDate"), nullValue());
 	}
 
