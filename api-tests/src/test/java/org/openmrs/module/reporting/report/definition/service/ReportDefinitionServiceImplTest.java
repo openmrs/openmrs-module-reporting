@@ -13,7 +13,11 @@ package org.openmrs.module.reporting.report.definition.service;
 import org.apache.commons.lang.time.DateUtils;
 import org.junit.Test;
 import org.openmrs.api.context.Context;
+import org.openmrs.module.reporting.cohort.definition.AgeCohortDefinition;
+import org.openmrs.module.reporting.cohort.definition.CompositionCohortDefinition;
+import org.openmrs.module.reporting.cohort.definition.service.CohortDefinitionService;
 import org.openmrs.module.reporting.common.DateUtil;
+import org.openmrs.module.reporting.dataset.DataSet;
 import org.openmrs.module.reporting.dataset.definition.SqlDataSetDefinition;
 import org.openmrs.module.reporting.dataset.definition.service.DataSetDefinitionService;
 import org.openmrs.module.reporting.evaluation.EvaluationContext;
@@ -36,6 +40,7 @@ import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.notNullValue;
 import static org.hamcrest.Matchers.nullValue;
+import static org.hamcrest.Matchers.sameInstance;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertThat;
@@ -142,9 +147,7 @@ public class ReportDefinitionServiceImplTest extends BaseModuleContextSensitiveT
 	public void evaluate_shouldResolveADefaultThatRefersToADefaultDeclaredAfterIt() throws Exception {
 		ReportDefinition rd = personsCreatedBeforeEndDate("${start_of_today}");
 		rd.getParameters().add(0, new Parameter("startDate", "Start date", Date.class, null, "${endDate-364d}"));
-		EvaluationContext context = new EvaluationContext();
-
-		reportDefinitionService.evaluate(rd, context);
+		EvaluationContext context = reportDefinitionService.evaluate(rd, new EvaluationContext()).getContext();
 
 		Date today = DateUtil.getStartOfDay(context.getEvaluationDate());
 		assertThat(context.getParameterValue("startDate"), is((Object) DateUtils.addDays(today, -364)));
@@ -154,9 +157,7 @@ public class ReportDefinitionServiceImplTest extends BaseModuleContextSensitiveT
 	public void evaluate_shouldLeaveAParameterWhoseDefaultCannotResolveWithoutAValue() throws Exception {
 		ReportDefinition rd = personsCreatedBeforeEndDate(null);
 		rd.addParameter(new Parameter("startDate", "Start date", Date.class, null, "${endDate-364d}"));
-		EvaluationContext context = new EvaluationContext();
-
-		reportDefinitionService.evaluate(rd, context);
+		EvaluationContext context = reportDefinitionService.evaluate(rd, new EvaluationContext()).getContext();
 
 		assertThat(context.getParameterValue("startDate"), nullValue());
 	}
@@ -167,9 +168,9 @@ public class ReportDefinitionServiceImplTest extends BaseModuleContextSensitiveT
 		EvaluationContext context = new EvaluationContext();
 		context.addParameterValue("endDate", null);
 
-		reportDefinitionService.evaluate(rd, context);
+		ReportData data = reportDefinitionService.evaluate(rd, context);
 
-		assertThat(context.getParameterValue("endDate"), nullValue());
+		assertThat(data.getContext().getParameterValue("endDate"), nullValue());
 	}
 
 	@Test
@@ -179,9 +180,10 @@ public class ReportDefinitionServiceImplTest extends BaseModuleContextSensitiveT
 		dsd.addParameter(new Parameter("endDate", "End date", Date.class, null, "${start_of_today}"));
 		EvaluationContext context = new EvaluationContext();
 
-		Context.getService(DataSetDefinitionService.class).evaluate(dsd, context);
+		DataSet data = Context.getService(DataSetDefinitionService.class).evaluate(dsd, context);
 
-		assertThat(context.getParameterValue("endDate"), is((Object) DateUtil.getStartOfDay(context.getEvaluationDate())));
+		assertThat(data.getContext().getParameterValue("endDate"), is((Object) DateUtil.getStartOfDay(context.getEvaluationDate())));
+		assertThat(context.containsParameter("endDate"), is(false));
 	}
 
 	@Test
@@ -192,9 +194,9 @@ public class ReportDefinitionServiceImplTest extends BaseModuleContextSensitiveT
 		EvaluationContext context = new EvaluationContext();
 		context.addParameterValue("status", "status");
 
-		reportDefinitionService.evaluate(rd, context);
+		ReportData data = reportDefinitionService.evaluate(rd, context);
 
-		assertThat(context.getParameterValue("label"), is((Object) "status"));
+		assertThat(data.getContext().getParameterValue("label"), is((Object) "status"));
 	}
 
 	@Test
@@ -203,9 +205,7 @@ public class ReportDefinitionServiceImplTest extends BaseModuleContextSensitiveT
 		rd.addParameter(new Parameter("first", "First", String.class, null, "A"));
 		rd.addParameter(new Parameter("label", "Label", String.class, null, "${first}-${second}"));
 		rd.addParameter(new Parameter("second", "Second", String.class, null, "B"));
-		EvaluationContext context = new EvaluationContext();
-
-		reportDefinitionService.evaluate(rd, context);
+		EvaluationContext context = reportDefinitionService.evaluate(rd, new EvaluationContext()).getContext();
 
 		assertThat(context.getParameterValue("label"), is((Object) "A-B"));
 	}
@@ -213,6 +213,83 @@ public class ReportDefinitionServiceImplTest extends BaseModuleContextSensitiveT
 	@Test(expected = ParameterException.class)
 	public void evaluate_shouldFailForADefaultThatNamesNoKnownValue() throws Exception {
 		reportDefinitionService.evaluate(personsCreatedBeforeEndDate("${start_of_tody}"), new EvaluationContext());
+	}
+
+	@Test
+	public void evaluate_shouldAddTheDefaultValuesToTheContextOfTheReportDataAndNotToTheCallersContext() throws Exception {
+		ReportDefinition rd = personsCreatedBeforeEndDate("${start_of_today}");
+		EvaluationContext context = new EvaluationContext();
+
+		ReportData data = reportDefinitionService.evaluate(rd, context);
+
+		assertThat(data.getContext().getParameterValue("endDate"), is((Object) DateUtil.getStartOfDay(context.getEvaluationDate())));
+		assertThat(context.containsParameter("endDate"), is(false));
+	}
+
+	@Test
+	public void evaluate_shouldEvaluateWithTheCallersContextWhenNoDefaultIsApplied() throws Exception {
+		ReportDefinition rd = personsCreatedBeforeEndDate("${start_of_today}");
+		EvaluationContext context = new EvaluationContext();
+		context.addParameterValue("endDate", DateUtil.getDateTime(2000, 1, 1));
+
+		assertThat(reportDefinitionService.evaluate(rd, context).getContext(), sameInstance(context));
+	}
+
+	@Test
+	public void evaluate_shouldNotGiveADefaultToTheNextDefinitionEvaluatedWithTheSameContext() throws Exception {
+		ReportDefinition withDefault = personsCreatedBeforeEndDate("${start_of_today}");
+		ReportDefinition withoutDefault = personsCreatedBeforeEndDate(null);
+		EvaluationContext context = new EvaluationContext();
+
+		assertThat(countPersons(reportDefinitionService.evaluate(withDefault, context)).intValue(), greaterThan(0));
+
+		assertThat(countPersons(reportDefinitionService.evaluate(withoutDefault, context)).intValue(), is(0));
+	}
+
+	@Test
+	public void evaluate_shouldClearTheCacheOfNestedEvaluationsWhenADefaultIsApplied() throws Exception {
+		AgeCohortDefinition age = new AgeCohortDefinition();
+		age.addParameter(new Parameter("minAge", "Minimum age", Integer.class));
+		CompositionCohortDefinition composition = new CompositionCohortDefinition();
+		composition.addParameter(new Parameter("minAge", "Minimum age", Integer.class, null, 0));
+		composition.addSearch("age", age, ParameterizableUtil.createParameterMappings("minAge=${minAge}"));
+		composition.setCompositionString("age");
+		EvaluationContext given = new EvaluationContext();
+		given.addParameterValue("minAge", 0);
+		EvaluationContext defaulted = new EvaluationContext();
+
+		Context.getService(CohortDefinitionService.class).evaluate(composition, given);
+		Context.getService(CohortDefinitionService.class).evaluate(composition, defaulted);
+
+		assertThat(defaulted.getCache().keySet(), is(given.getCache().keySet()));
+	}
+
+	@Test
+	public void evaluate_shouldGiveANullDefaultWhenItRefersToAValueTheContextHoldsAsNull() throws Exception {
+		ReportDefinition rd = personsCreatedBeforeEndDate("${start_of_today}");
+		rd.addParameter(new Parameter("label", "Label", String.class, null, "${status}"));
+		EvaluationContext context = new EvaluationContext();
+		context.addParameterValue("status", null);
+
+		ReportData data = reportDefinitionService.evaluate(rd, context);
+
+		assertThat(data.getContext().containsParameter("label"), is(true));
+		assertThat(data.getContext().getParameterValue("label"), nullValue());
+	}
+
+	@Test
+	public void evaluate_shouldGiveANullValueToDefaultsThatReferToEachOther() throws Exception {
+		ReportDefinition rd = personsCreatedBeforeEndDate("${start_of_today}");
+		rd.addParameter(new Parameter("first", "First", String.class, null, "${second}"));
+		rd.addParameter(new Parameter("second", "Second", String.class, null, "${first}"));
+		rd.addParameter(new Parameter("self", "Self", String.class, null, "${self}"));
+
+		EvaluationContext context = reportDefinitionService.evaluate(rd, new EvaluationContext()).getContext();
+
+		for (String name : new String[] { "first", "second", "self" }) {
+			assertThat(context.containsParameter(name), is(true));
+			assertThat(context.getParameterValue(name), nullValue());
+		}
 	}
 
 	private ReportDefinition personsCreatedBeforeEndDate(String endDateDefault) {

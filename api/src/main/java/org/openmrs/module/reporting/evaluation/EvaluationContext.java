@@ -170,6 +170,16 @@ public class EvaluationContext implements PatientCalculationContext {
 	public EvaluationContext shallowCopy() {
 		return new EvaluationContext(this);
 	}
+
+	/**
+	 * @return a shallow copy of the current instance at the same evaluation level, so that it is not taken to be
+	 *     evaluating a definition nested in this one
+	 */
+	public EvaluationContext shallowCopyAtSameLevel() {
+		EvaluationContext copy = shallowCopy();
+		copy.evaluationLevel = evaluationLevel;
+		return copy;
+	}
 	
 	/**
 	 * @see java.lang.Object#toString()

@@ -260,7 +260,7 @@ public abstract class BaseDefinitionService<T extends Definition> extends BaseOp
         // Retrieve QueryEvaluator which can evaluate this Query
         DefinitionEvaluator<T> evaluator = DefinitionUtil.getPreferredEvaluator(definition);
 
-        applyDefaultValues(definition, context);
+        context = applyDefaultValues(definition, context);
 
         // Clone Query and set all properties from the Parameters in the EvaluationContext
         T clonedDefinition = DefinitionUtil.cloneDefinitionWithContext(definition, context);
@@ -294,15 +294,20 @@ public abstract class BaseDefinitionService<T extends Definition> extends BaseOp
      * that parameter has no value. A default that names neither a parameter nor a value of the context fails.
      *
      * @param definition the definition whose parameter defaults are applied
-     * @param context the context the definition is evaluated in, which receives the default values
+     * @param context the context the definition is evaluated in, which is left without the default values
+     * @return a copy of the context holding the default values, or the context itself when no parameter takes one
      */
-    private void applyDefaultValues(T definition, EvaluationContext context) {
+    private EvaluationContext applyDefaultValues(T definition, EvaluationContext context) {
         Map<String, Parameter> leftOut = new LinkedHashMap<String, Parameter>();
         for (Parameter parameter : definition.getParameters()) {
             if (parameter.getDefaultValue() != null && !context.containsParameter(parameter.getName())) {
                 leftOut.put(parameter.getName(), parameter);
             }
         }
+        if (leftOut.isEmpty()) {
+            return context;
+        }
+        context = context.shallowCopyAtSameLevel();
         boolean resolved = true;
         while (resolved) {
             resolved = false;
@@ -325,6 +330,7 @@ public abstract class BaseDefinitionService<T extends Definition> extends BaseOp
         for (String name : leftOut.keySet()) {
             context.addParameterValue(name, null);
         }
+        return context;
     }
 
     private boolean refersToAny(String expression, Set<String> names) {
