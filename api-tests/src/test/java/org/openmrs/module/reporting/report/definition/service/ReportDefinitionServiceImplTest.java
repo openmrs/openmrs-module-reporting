@@ -305,6 +305,19 @@ public class ReportDefinitionServiceImplTest extends BaseModuleContextSensitiveT
 	}
 
 	@Test
+	public void evaluate_shouldGiveANullDefaultWhenItRefersToAContextValueHeldAsNull() throws Exception {
+		ReportDefinition rd = personsCreatedBeforeEndDate("${start_of_today}");
+		rd.addParameter(new Parameter("label", "Label", String.class, null, "${generatedBy}"));
+		EvaluationContext context = new EvaluationContext();
+		context.addContextValue("generatedBy", null);
+
+		ReportData data = reportDefinitionService.evaluate(rd, context);
+
+		assertThat(data.getContext().containsParameter("label"), is(true));
+		assertThat(data.getContext().getParameterValue("label"), nullValue());
+	}
+
+	@Test
 	public void evaluate_shouldGiveANullValueToDefaultsThatReferToEachOther() throws Exception {
 		ReportDefinition rd = personsCreatedBeforeEndDate("${start_of_today}");
 		rd.addParameter(new Parameter("first", "First", String.class, null, "${second}"));

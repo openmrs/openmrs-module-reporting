@@ -350,7 +350,8 @@ public abstract class BaseDefinitionService<T extends Definition> extends BaseOp
             if (context.getParameterValue(name) != null || context.getContextValues().get(name) != null) {
                 continue;
             }
-            if (definition.getParameter(name) == null && !context.containsParameter(name)) {
+            if (definition.getParameter(name) == null && !context.containsParameter(name)
+                    && !context.getContextValues().containsKey(name)) {
                 throw new ParameterException("The default value " + expression + " of parameter " + parameter.getName()
                         + " refers to " + name + ", which is not a parameter or a value of the evaluation context");
             }
