@@ -9,10 +9,14 @@
  */
 package org.openmrs.module.reporting.web.reports;
 
+import org.junit.After;
+import org.junit.Before;
 import org.junit.Test;
-import org.junit.runner.RunWith;
 import org.mockito.ArgumentCaptor;
+import org.openmrs.User;
 import org.openmrs.api.context.Context;
+import org.openmrs.api.context.ServiceContext;
+import org.openmrs.api.context.UserContext;
 import org.openmrs.module.reporting.evaluation.parameter.Parameter;
 import org.openmrs.module.reporting.report.ReportRequest;
 import org.openmrs.module.reporting.report.definition.ReportDefinition;
@@ -21,9 +25,6 @@ import org.openmrs.module.reporting.report.renderer.RenderingMode;
 import org.openmrs.module.reporting.report.renderer.ReportRenderer;
 import org.openmrs.module.reporting.report.service.ReportService;
 import org.openmrs.module.reporting.web.reports.RunReportFormController.CommandObject;
-import org.powermock.core.classloader.annotations.PowerMockIgnore;
-import org.powermock.core.classloader.annotations.PrepareForTest;
-import org.powermock.modules.junit4.PowerMockRunner;
 import org.springframework.validation.BindException;
 
 import javax.servlet.http.HttpServletRequest;
@@ -43,14 +44,23 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
-import static org.powermock.api.mockito.PowerMockito.mockStatic;
 
-@RunWith(PowerMockRunner.class)
-@PrepareForTest(Context.class)
-@PowerMockIgnore({ "javax.management.*", "javax.xml.*", "org.xml.*", "org.w3c.*" })
 public class RunReportFormControllerTest {
 
 	private final RunReportFormController controller = new RunReportFormController();
+
+	@Before
+	public void setUp() {
+		UserContext userContext = mock(UserContext.class);
+		when(userContext.getAuthenticatedUser()).thenReturn(new User());
+		Context.setUserContext(userContext);
+	}
+
+	@After
+	public void tearDown() {
+		Context.clearUserContext();
+		ServiceContext.destroyInstance();
+	}
 
 	@Test
 	public void validate_shouldNotRequireARequiredParameterThatHasAnExpressionDefault() {
@@ -94,10 +104,8 @@ public class RunReportFormControllerTest {
 		reportDefinition.addParameter(new Parameter("label", "Label", String.class, null, "Monthly"));
 		ReportDefinitionService reportDefinitionService = mock(ReportDefinitionService.class);
 		when(reportDefinitionService.getDefinitionByUuid(reportDefinition.getUuid())).thenReturn(reportDefinition);
-		mockStatic(Context.class);
-		when(Context.isAuthenticated()).thenReturn(true);
-		when(Context.getService(ReportDefinitionService.class)).thenReturn(reportDefinitionService);
-		when(Context.getService(ReportService.class)).thenReturn(mock(ReportService.class));
+		ServiceContext.getInstance().setService(ReportDefinitionService.class, reportDefinitionService);
+		ServiceContext.getInstance().setService(ReportService.class, mock(ReportService.class));
 		HttpServletRequest request = mock(HttpServletRequest.class);
 		when(request.getParameter("reportId")).thenReturn(reportDefinition.getUuid());
 
@@ -118,8 +126,7 @@ public class RunReportFormControllerTest {
 		doReturn(new RenderingMode(renderer, "Renderer", null, 0)).when(command).getSelectedMode();
 		ReportService reportService = mock(ReportService.class);
 		when(reportService.queueReport(any(ReportRequest.class))).then(returnsFirstArg());
-		mockStatic(Context.class);
-		when(Context.getService(ReportService.class)).thenReturn(reportService);
+		ServiceContext.getInstance().setService(ReportService.class, reportService);
 
 		controller.onSubmit(mock(HttpServletRequest.class), mock(HttpServletResponse.class), command,
 		    new BindException(command, "command"));
