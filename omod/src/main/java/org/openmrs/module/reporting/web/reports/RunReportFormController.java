@@ -85,7 +85,7 @@ public class RunReportFormController extends SimpleFormController implements Val
 			Set<String> requiredParams = new HashSet<String>();
 			if (reportDefinition.getParameters() != null) {
 				for (Parameter parameter : reportDefinition.getParameters()) {
-					if (parameter.isRequired()) {
+					if (parameter.isRequired() && parameter.getDefaultValue() == null) {
 						requiredParams.add(parameter.getName());
 					}
 				}
@@ -175,7 +175,7 @@ public class RunReportFormController extends SimpleFormController implements Val
 				ReportDefinition reportDefinition = rds.getDefinitionByUuid(uuid);
 				command.setReportDefinition(reportDefinition);
 				for (Parameter p : reportDefinition.getParameters()) {
-					if (p.getDefaultValue() != null) {
+					if (p.getDefaultValue() != null && !EvaluationUtil.isExpression(p.getDefaultValue().toString())) {
 						command.getUserEnteredParams().put(p.getName(), p.getDefaultValue());
 					}
 				}

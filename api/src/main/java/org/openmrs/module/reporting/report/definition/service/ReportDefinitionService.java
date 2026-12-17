@@ -38,7 +38,9 @@ public interface ReportDefinitionService extends DefinitionService<ReportDefinit
 	public <D extends ReportDefinition> D saveDefinition(D definition) throws APIException;
 
 	/**
-	 * This method evaluates a ReportDefinition object for the given EvaluationContext and returns a ReportData
+	 * This method evaluates a ReportDefinition object for the given EvaluationContext and returns a ReportData. A
+	 * parameter with no value in the context takes its default value, with an expression default such as
+	 * ${start_of_today} evaluated against the context. The default values are added to the given context.
 	 * @see DefinitionService#evaluate(Definition, EvaluationContext)
 	 */
 	@Authorized({ ReportingConstants.PRIV_RUN_REPORTS })
