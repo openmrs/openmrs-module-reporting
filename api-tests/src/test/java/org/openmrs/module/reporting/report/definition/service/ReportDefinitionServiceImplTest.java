@@ -15,9 +15,11 @@ import org.junit.Test;
 import org.openmrs.api.context.Context;
 import org.openmrs.module.reporting.common.DateUtil;
 import org.openmrs.module.reporting.dataset.definition.SqlDataSetDefinition;
+import org.openmrs.module.reporting.dataset.definition.service.DataSetDefinitionService;
 import org.openmrs.module.reporting.evaluation.EvaluationContext;
 import org.openmrs.module.reporting.evaluation.parameter.Mapped;
 import org.openmrs.module.reporting.evaluation.parameter.Parameter;
+import org.openmrs.module.reporting.evaluation.parameter.ParameterException;
 import org.openmrs.module.reporting.evaluation.parameter.ParameterizableUtil;
 import org.openmrs.module.reporting.report.ReportData;
 import org.openmrs.module.reporting.report.ReportRequest.Status;
@@ -157,6 +159,60 @@ public class ReportDefinitionServiceImplTest extends BaseModuleContextSensitiveT
 		reportDefinitionService.evaluate(rd, context);
 
 		assertThat(context.getParameterValue("startDate"), nullValue());
+	}
+
+	@Test
+	public void evaluate_shouldKeepANullValueTheCallerGave() throws Exception {
+		ReportDefinition rd = personsCreatedBeforeEndDate("${start_of_today}");
+		EvaluationContext context = new EvaluationContext();
+		context.addParameterValue("endDate", null);
+
+		reportDefinitionService.evaluate(rd, context);
+
+		assertThat(context.getParameterValue("endDate"), nullValue());
+	}
+
+	@Test
+	public void evaluate_shouldGiveADataSetParameterWithNoValueItsDefault() throws Exception {
+		SqlDataSetDefinition dsd = new SqlDataSetDefinition();
+		dsd.setSqlQuery("select count(*) as n from person where date_created < :endDate");
+		dsd.addParameter(new Parameter("endDate", "End date", Date.class, null, "${start_of_today}"));
+		EvaluationContext context = new EvaluationContext();
+
+		Context.getService(DataSetDefinitionService.class).evaluate(dsd, context);
+
+		assertThat(context.getParameterValue("endDate"), is((Object) DateUtil.getStartOfDay(context.getEvaluationDate())));
+	}
+
+	@Test
+	public void evaluate_shouldResolveADefaultThatRefersToAValueEqualToItsOwnName() throws Exception {
+		ReportDefinition rd = personsCreatedBeforeEndDate("${start_of_today}");
+		rd.addParameter(new Parameter("status", "Status", String.class));
+		rd.addParameter(new Parameter("label", "Label", String.class, null, "${status}"));
+		EvaluationContext context = new EvaluationContext();
+		context.addParameterValue("status", "status");
+
+		reportDefinitionService.evaluate(rd, context);
+
+		assertThat(context.getParameterValue("label"), is((Object) "status"));
+	}
+
+	@Test
+	public void evaluate_shouldWaitForEachPartOfADefault() throws Exception {
+		ReportDefinition rd = personsCreatedBeforeEndDate("${start_of_today}");
+		rd.addParameter(new Parameter("first", "First", String.class, null, "A"));
+		rd.addParameter(new Parameter("label", "Label", String.class, null, "${first}-${second}"));
+		rd.addParameter(new Parameter("second", "Second", String.class, null, "B"));
+		EvaluationContext context = new EvaluationContext();
+
+		reportDefinitionService.evaluate(rd, context);
+
+		assertThat(context.getParameterValue("label"), is((Object) "A-B"));
+	}
+
+	@Test(expected = ParameterException.class)
+	public void evaluate_shouldFailForADefaultThatNamesNoKnownValue() throws Exception {
+		reportDefinitionService.evaluate(personsCreatedBeforeEndDate("${start_of_tody}"), new EvaluationContext());
 	}
 
 	private ReportDefinition personsCreatedBeforeEndDate(String endDateDefault) {

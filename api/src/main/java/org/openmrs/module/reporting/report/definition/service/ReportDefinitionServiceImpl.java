@@ -13,7 +13,6 @@ import org.openmrs.api.APIException;
 import org.openmrs.api.context.Context;
 import org.openmrs.api.db.SerializedObject;
 import org.openmrs.api.db.SerializedObjectDAO;
-import org.openmrs.module.reporting.common.ObjectUtil;
 import org.openmrs.module.reporting.definition.DefinitionSummary;
 import org.openmrs.module.reporting.definition.service.BaseDefinitionService;
 import org.openmrs.module.reporting.definition.service.DefinitionService;
@@ -21,9 +20,7 @@ import org.openmrs.module.reporting.definition.service.SerializedDefinitionServi
 import org.openmrs.module.reporting.evaluation.Definition;
 import org.openmrs.module.reporting.evaluation.EvaluationContext;
 import org.openmrs.module.reporting.evaluation.EvaluationException;
-import org.openmrs.module.reporting.evaluation.EvaluationUtil;
 import org.openmrs.module.reporting.evaluation.parameter.Mapped;
-import org.openmrs.module.reporting.evaluation.parameter.Parameter;
 import org.openmrs.module.reporting.report.ReportData;
 import org.openmrs.module.reporting.report.ReportRequest;
 import org.openmrs.module.reporting.report.definition.PeriodIndicatorReportDefinition;
@@ -167,40 +164,7 @@ public class ReportDefinitionServiceImpl extends BaseDefinitionService<ReportDef
 	 */
 	@SuppressWarnings("unchecked")
 	public ReportData evaluate(ReportDefinition definition, EvaluationContext context) throws EvaluationException {
-		context = ObjectUtil.nvl(context, new EvaluationContext());
-		applyDefaultValues(definition, context);
 		return (ReportData) super.evaluate(definition, context);
-	}
-
-	/**
-	 * Gives each parameter of the report that has no value in the context its default value, evaluating a default
-	 * such as ${start_of_today} or ${endDate-364d} against the context. Defaults are applied again while any resolves,
-	 * so that one default can refer to another whatever their order. A default that refers to a value the context does
-	 * not have leaves the parameter without a value.
-	 *
-	 * @param definition the report whose parameter defaults are applied
-	 * @param context the context the report is evaluated in, which receives the default values
-	 */
-	private void applyDefaultValues(ReportDefinition definition, EvaluationContext context) {
-		boolean resolved = true;
-		while (resolved) {
-			resolved = false;
-			for (Parameter parameter : definition.getParameters()) {
-				Object value = parameter.getDefaultValue();
-				if (value == null || context.getParameterValue(parameter.getName()) != null) {
-					continue;
-				}
-				if (value instanceof String && EvaluationUtil.isExpression((String) value)) {
-					String expression = (String) value;
-					value = EvaluationUtil.evaluateExpression(expression, context);
-					if (EvaluationUtil.stripExpression(expression).equals(value)) {
-						continue;
-					}
-				}
-				context.addParameterValue(parameter.getName(), value);
-				resolved = true;
-			}
-		}
 	}
 	
 	/**

@@ -35,19 +35,29 @@ import org.openmrs.module.reporting.evaluation.EvaluationProfiler;
 import org.openmrs.module.reporting.evaluation.EvaluationUtil;
 import org.openmrs.module.reporting.evaluation.MissingDependencyException;
 import org.openmrs.module.reporting.evaluation.parameter.Mapped;
+import org.openmrs.module.reporting.evaluation.parameter.Parameter;
+import org.openmrs.module.reporting.evaluation.parameter.ParameterException;
 import org.openmrs.module.reporting.report.service.ReportService;
 import org.openmrs.module.reporting.report.service.ReportServiceImpl;
 import org.openmrs.util.HandlerUtil;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
+import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Base Implementation of the DefinitionService API. Note that any subclasses that want
  * {@link #getAllDefinitionSummaries(boolean)} to perform well need to override it.
  */
 public abstract class BaseDefinitionService<T extends Definition> extends BaseOpenmrsService implements DefinitionService<T> {
+
+    private static final Pattern EXPRESSION_PART = Pattern.compile("\\$\\{(.*?)\\}");
 	
 	protected static Log log = LogFactory.getLog(BaseDefinitionService.class);
 	
@@ -250,6 +260,8 @@ public abstract class BaseDefinitionService<T extends Definition> extends BaseOp
         // Retrieve QueryEvaluator which can evaluate this Query
         DefinitionEvaluator<T> evaluator = DefinitionUtil.getPreferredEvaluator(definition);
 
+        applyDefaultValues(definition, context);
+
         // Clone Query and set all properties from the Parameters in the EvaluationContext
         T clonedDefinition = DefinitionUtil.cloneDefinitionWithContext(definition, context);
 
@@ -273,6 +285,76 @@ public abstract class BaseDefinitionService<T extends Definition> extends BaseOp
         }
 
         return evaluationResult;
+    }
+
+    /**
+     * Gives each parameter the context has no value for its default value, evaluating a default such as
+     * ${start_of_today} or ${endDate-364d} against the context. A parameter the context holds, even as null, keeps it.
+     * A default that refers to another parameter waits for that one's default, whatever their order, and is null when
+     * that parameter has no value. A default that names neither a parameter nor a value of the context fails.
+     *
+     * @param definition the definition whose parameter defaults are applied
+     * @param context the context the definition is evaluated in, which receives the default values
+     */
+    private void applyDefaultValues(T definition, EvaluationContext context) {
+        Map<String, Parameter> leftOut = new LinkedHashMap<String, Parameter>();
+        for (Parameter parameter : definition.getParameters()) {
+            if (parameter.getDefaultValue() != null && !context.containsParameter(parameter.getName())) {
+                leftOut.put(parameter.getName(), parameter);
+            }
+        }
+        boolean resolved = true;
+        while (resolved) {
+            resolved = false;
+            for (Iterator<Parameter> i = leftOut.values().iterator(); i.hasNext();) {
+                Parameter parameter = i.next();
+                Object value = parameter.getDefaultValue();
+                if (value instanceof String && EvaluationUtil.isExpression((String) value)) {
+                    String expression = (String) value;
+                    if (refersToAny(expression, leftOut.keySet())) {
+                        continue;
+                    }
+                    value = hasValueForEachReference(definition, parameter, expression, context)
+                            ? EvaluationUtil.evaluateExpression(expression, context) : null;
+                }
+                context.addParameterValue(parameter.getName(), value);
+                i.remove();
+                resolved = true;
+            }
+        }
+        for (String name : leftOut.keySet()) {
+            context.addParameterValue(name, null);
+        }
+    }
+
+    private boolean refersToAny(String expression, Set<String> names) {
+        Matcher part = EXPRESSION_PART.matcher(expression);
+        while (part.find()) {
+            if (names.contains(referencedName(part.group(1)))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean hasValueForEachReference(T definition, Parameter parameter, String expression, EvaluationContext context) {
+        Matcher part = EXPRESSION_PART.matcher(expression);
+        while (part.find()) {
+            String name = referencedName(part.group(1));
+            if (context.getParameterValue(name) != null || context.getContextValues().get(name) != null) {
+                continue;
+            }
+            if (definition.getParameter(name) == null && !context.containsParameter(name)) {
+                throw new ParameterException("The default value " + expression + " of parameter " + parameter.getName()
+                        + " refers to " + name + ", which is not a parameter or a value of the evaluation context");
+            }
+            return false;
+        }
+        return true;
+    }
+
+    private String referencedName(String part) {
+        return EvaluationUtil.parseParameterNameFromExpression(part.split(EvaluationUtil.FORMAT_SEPARATOR, 2)[0]);
     }
 
     /**

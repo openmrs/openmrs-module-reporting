@@ -145,6 +145,8 @@ public interface DefinitionService<T extends Definition> extends OpenmrsService 
 	
 	/**
 	 * Evaluates the passed Definition for the given EvaluationContext<br/>
+	 * A parameter the context has no value for takes its default value, with an expression default such as
+	 * ${start_of_today} evaluated against the context, and the default values are added to the context.
 	 * 
 	 * @param definition Definition to evaluate
 	 * @param context context to use during evaluation
