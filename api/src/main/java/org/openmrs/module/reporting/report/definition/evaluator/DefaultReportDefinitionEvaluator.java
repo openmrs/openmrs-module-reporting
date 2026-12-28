@@ -94,8 +94,9 @@ public class DefaultReportDefinitionEvaluator implements ReportDefinitionEvaluat
 	}
 
 	/**
-	 * Gives each report parameter with no value, or a null one, its default. An expression default such as
-	 * ${start_of_today} or ${endDate-364d} is evaluated against the context, after any default it refers to.
+	 * Gives each report parameter with no value, or a null one, its default. A text default is evaluated against
+	 * the context as a parameter mapping is, so ${start_of_today} or ${endDate-364d} becomes a date, and a
+	 * default that is one such expression waits for the default of the parameter it names.
 	 */
 	private void applyParameterDefaults(ReportDefinition reportDefinition, EvaluationContext context) {
 		Map<String, Object> pending = new LinkedHashMap<String, Object>();
@@ -110,14 +111,17 @@ public class DefaultReportDefinitionEvaluator implements ReportDefinitionEvaluat
 			for (Iterator<Map.Entry<String, Object>> i = pending.entrySet().iterator(); i.hasNext();) {
 				Map.Entry<String, Object> entry = i.next();
 				Object value = entry.getValue();
-				if (value instanceof String && EvaluationUtil.isExpression((String) value)) {
+				if (value instanceof String) {
 					String expression = (String) value;
-					String unformatted = EvaluationUtil.stripExpression(expression).split("\\|", 2)[0];
-					if (pending.containsKey(EvaluationUtil.parseParameterNameFromExpression(unformatted))) {
-						continue;
+					boolean wholeExpression = EvaluationUtil.isExpression(expression);
+					if (wholeExpression) {
+						String unformatted = EvaluationUtil.stripExpression(expression).split("\\|", 2)[0];
+						if (pending.containsKey(EvaluationUtil.parseParameterNameFromExpression(unformatted))) {
+							continue;
+						}
 					}
 					value = EvaluationUtil.evaluateExpression(expression, context);
-					if (EvaluationUtil.stripExpression(expression).equals(value)) {
+					if (wholeExpression && EvaluationUtil.stripExpression(expression).equals(value)) {
 						value = null;
 					}
 				}

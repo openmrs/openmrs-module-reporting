@@ -174,6 +174,18 @@ public class ReportDefinitionServiceImplTest extends BaseModuleContextSensitiveT
 	}
 
 	@Test
+	public void evaluate_shouldFillInExpressionsWithinATextDefaultAndKeepPlainText() throws Exception {
+		ReportDefinition rd = new ReportDefinition();
+		rd.addParameter(new Parameter("title", "Title", String.class, null, "Run on ${start_of_today|yyyy-MM-dd}"));
+		rd.addParameter(new Parameter("frequency", "Frequency", String.class, null, "monthly"));
+
+		ReportData data = reportDefinitionService.evaluate(rd, new EvaluationContext(ymd("2026-12-18")));
+
+		assertThat(data.getContext().getParameterValue("title"), is((Object) "Run on 2026-12-18"));
+		assertThat(data.getContext().getParameterValue("frequency"), is((Object) "monthly"));
+	}
+
+	@Test
 	public void evaluate_shouldGiveNullForADefaultThatNamesNoKnownValue() throws Exception {
 		ReportDefinition rd = reportWithDefaults("${no_such_value}", "${start_of_today}");
 
