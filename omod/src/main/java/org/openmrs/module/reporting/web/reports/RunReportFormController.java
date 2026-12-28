@@ -176,7 +176,8 @@ public class RunReportFormController extends SimpleFormController implements Val
 				command.setReportDefinition(reportDefinition);
 				for (Parameter p : reportDefinition.getParameters()) {
 					Object defaultValue = p.getDefaultValue();
-					boolean evaluatedWhenRun = defaultValue instanceof String && EvaluationUtil.isExpression((String) defaultValue);
+					boolean evaluatedWhenRun = defaultValue instanceof String
+					        && ((String) defaultValue).contains(EvaluationUtil.EXPRESSION_START);
 					if (defaultValue != null && !evaluatedWhenRun) {
 						command.getUserEnteredParams().put(p.getName(), defaultValue);
 					}

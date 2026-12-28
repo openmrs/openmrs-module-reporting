@@ -132,7 +132,7 @@ public class DefaultReportDefinitionEvaluator implements ReportDefinitionEvaluat
 			}
 		}
 		if (!pending.isEmpty()) {
-			throw new ParameterException("The defaults of report parameters " + pending.keySet() + " refer to each other");
+			throw new ParameterException("The defaults of report parameters " + pending.keySet() + " refer to themselves or to each other");
 		}
 	}
 

@@ -180,7 +180,7 @@ public class ReportDefinitionServiceImplTest extends BaseModuleContextSensitiveT
 	public void evaluate_shouldFillInExpressionsWithinATextDefaultAndKeepPlainText() throws Exception {
 		ReportDefinition rd = new ReportDefinition();
 		rd.addParameter(new Parameter("title", "Title", String.class, null, "Run on ${start_of_today|yyyy-MM-dd}"));
-		rd.addParameter(new Parameter("heading", "Heading", String.class, null, "Ending ${endDate|yyyy-MM-dd}"));
+		rd.addParameter(new Parameter("heading", "Heading", String.class, null, "From ${start_of_today|yyyy-MM-dd} to ${endDate|yyyy-MM-dd}"));
 		rd.addParameter(new Parameter("frequency", "Frequency", String.class, null, "monthly"));
 		rd.addParameter(new Parameter("endDate", "End", Date.class, null, "${start_of_today-1d}"));
 
@@ -188,7 +188,7 @@ public class ReportDefinitionServiceImplTest extends BaseModuleContextSensitiveT
 
 		assertThat(data.getContext().getParameterValue("title"), is((Object) "Run on 2026-12-18"));
 		assertThat(data.getContext().getParameterValue("frequency"), is((Object) "monthly"));
-		assertThat(data.getContext().getParameterValue("heading"), is((Object) "Ending 2026-12-17"));
+		assertThat(data.getContext().getParameterValue("heading"), is((Object) "From 2026-12-18 to 2026-12-17"));
 	}
 
 	@Test
