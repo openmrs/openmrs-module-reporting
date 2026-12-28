@@ -242,8 +242,8 @@ public class ReportLoader {
     }
 
     /**
-     * String parameters stay pinned, because reportingrest's reportDataSet evaluates a data set without the report
-     * evaluator that fills in defaults.
+     * A String parameter is left out for compatibility: its value, expression or not, was read as text and pinned on
+     * the data set before expression defaults existed, and un-pinning it would change what those reports return.
      */
     private static boolean isExpressionDefault(Parameter parameter) {
         return parameter.getType() != String.class && parameter.getDefaultValue() instanceof String
