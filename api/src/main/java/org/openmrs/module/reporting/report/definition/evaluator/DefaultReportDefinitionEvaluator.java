@@ -112,8 +112,8 @@ public class DefaultReportDefinitionEvaluator implements ReportDefinitionEvaluat
 				Object value = entry.getValue();
 				if (value instanceof String && EvaluationUtil.isExpression((String) value)) {
 					String expression = (String) value;
-					String referenced = EvaluationUtil.parseParameterNameFromExpression(expression);
-					if (!referenced.equals(entry.getKey()) && pending.containsKey(referenced)) {
+					String unformatted = EvaluationUtil.stripExpression(expression).split("\\|", 2)[0];
+					if (pending.containsKey(EvaluationUtil.parseParameterNameFromExpression(unformatted))) {
 						continue;
 					}
 					value = EvaluationUtil.evaluateExpression(expression, context);

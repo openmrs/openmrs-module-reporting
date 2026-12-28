@@ -165,11 +165,13 @@ public class ReportServiceTest extends BaseModuleContextSensitiveTest {
 		run.setReportDefinition(scheduled.getReportDefinition());
 		run.setPriority(scheduled.getPriority());
 
+		Date startOfDayBefore = DateUtil.getStartOfDay(new Date());
 		Report report = Context.getService(ReportService.class).runReport(run);
+		Date startOfDayAfter = DateUtil.getStartOfDay(new Date());
 
-		Date startOfToday = DateUtil.getStartOfDay(new Date());
-		assertEquals(startOfToday, report.getReportData().getContext().getParameterValue("endDate"));
-		assertEquals(DateUtil.adjustDate(startOfToday, -364, Calendar.DATE),
+		Date endDate = (Date) report.getReportData().getContext().getParameterValue("endDate");
+		assertTrue(endDate + " is not the day the request ran", endDate.equals(startOfDayBefore) || endDate.equals(startOfDayAfter));
+		assertEquals(DateUtil.adjustDate(endDate, -364, Calendar.DATE),
 		    report.getReportData().getContext().getParameterValue("startDate"));
 	}
 

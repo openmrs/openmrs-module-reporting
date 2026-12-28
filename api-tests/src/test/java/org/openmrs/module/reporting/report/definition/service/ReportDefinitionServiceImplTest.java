@@ -162,6 +162,27 @@ public class ReportDefinitionServiceImplTest extends BaseModuleContextSensitiveT
 		assertThat(dataSetValue(data, "endDate"), is((Object) ymd("2020-12-31")));
 	}
 
+	@Test
+	public void evaluate_shouldEvaluateADefaultThatFormatsAnotherParameterAfterThatParametersDefault() throws Exception {
+		ReportDefinition rd = new ReportDefinition();
+		rd.addParameter(new Parameter("label", "Label", String.class, null, "${endDate|yyyy-MM-dd}"));
+		rd.addParameter(new Parameter("endDate", "End", Date.class, null, "${start_of_today}"));
+
+		ReportData data = reportDefinitionService.evaluate(rd, new EvaluationContext(ymd("2026-12-18")));
+
+		assertThat(data.getContext().getParameterValue("label"), is((Object) "2026-12-18"));
+	}
+
+	@Test
+	public void evaluate_shouldGiveNullForADefaultThatNamesNoKnownValue() throws Exception {
+		ReportDefinition rd = reportWithDefaults("${no_such_value}", "${start_of_today}");
+
+		ReportData data = reportDefinitionService.evaluate(rd, new EvaluationContext(ymd("2026-12-18")));
+
+		assertThat(dataSetValue(data, "startDate"), nullValue());
+		assertThat(dataSetValue(data, "endDate"), is((Object) ymd("2026-12-18")));
+	}
+
 	@Test(expected = EvaluationException.class)
 	public void evaluate_shouldFailWhenDefaultsReferToEachOther() throws Exception {
 		ReportDefinition rd = reportWithDefaults("${endDate-1d}", "${startDate+1d}");
