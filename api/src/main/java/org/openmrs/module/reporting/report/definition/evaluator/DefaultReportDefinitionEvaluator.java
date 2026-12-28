@@ -20,11 +20,16 @@ import org.openmrs.module.reporting.dataset.definition.DataSetDefinition;
 import org.openmrs.module.reporting.dataset.definition.service.DataSetDefinitionService;
 import org.openmrs.module.reporting.evaluation.EvaluationContext;
 import org.openmrs.module.reporting.evaluation.EvaluationException;
+import org.openmrs.module.reporting.evaluation.EvaluationUtil;
 import org.openmrs.module.reporting.evaluation.parameter.Mapped;
+import org.openmrs.module.reporting.evaluation.parameter.Parameter;
+import org.openmrs.module.reporting.evaluation.parameter.ParameterException;
 import org.openmrs.module.reporting.report.ReportData;
 import org.openmrs.module.reporting.report.definition.ReportDefinition;
 import org.springframework.beans.factory.annotation.Autowired;
 
+import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
@@ -54,7 +59,8 @@ public class DefaultReportDefinitionEvaluator implements ReportDefinitionEvaluat
 
 		log.debug("Evaluating report: " + reportDefinition + "(" + context.getParameterValues() + ")");
 
-		context = ObjectUtil.nvl(context, new EvaluationContext());
+		context = ObjectUtil.nvl(context, new EvaluationContext()).shallowCopy();
+		applyParameterDefaults(reportDefinition, context);
 		ReportData data = new ReportData(reportDefinition, context);
 
 		// We do this first so that we do not clear the cache between data sets if not necessary
@@ -85,5 +91,43 @@ public class DefaultReportDefinitionEvaluator implements ReportDefinitionEvaluat
 		}
 		
 		return data;
+	}
+
+	/**
+	 * Gives each report parameter with no value, or a null one, its default. An expression default such as
+	 * ${start_of_today} or ${endDate-364d} is evaluated against the context, after any default it refers to.
+	 */
+	private void applyParameterDefaults(ReportDefinition reportDefinition, EvaluationContext context) {
+		Map<String, Object> pending = new LinkedHashMap<String, Object>();
+		for (Parameter parameter : reportDefinition.getParameters()) {
+			if (parameter.getDefaultValue() != null && context.getParameterValue(parameter.getName()) == null) {
+				pending.put(parameter.getName(), parameter.getDefaultValue());
+			}
+		}
+		boolean progress = true;
+		while (progress && !pending.isEmpty()) {
+			progress = false;
+			for (Iterator<Map.Entry<String, Object>> i = pending.entrySet().iterator(); i.hasNext();) {
+				Map.Entry<String, Object> entry = i.next();
+				Object value = entry.getValue();
+				if (value instanceof String && EvaluationUtil.isExpression((String) value)) {
+					String expression = (String) value;
+					String referenced = EvaluationUtil.parseParameterNameFromExpression(expression);
+					if (!referenced.equals(entry.getKey()) && pending.containsKey(referenced)) {
+						continue;
+					}
+					value = EvaluationUtil.evaluateExpression(expression, context);
+					if (EvaluationUtil.stripExpression(expression).equals(value)) {
+						value = null;
+					}
+				}
+				context.addParameterValue(entry.getKey(), value);
+				i.remove();
+				progress = true;
+			}
+		}
+		if (!pending.isEmpty()) {
+			throw new ParameterException("The defaults of report parameters " + pending.keySet() + " refer to each other");
+		}
 	}
 }

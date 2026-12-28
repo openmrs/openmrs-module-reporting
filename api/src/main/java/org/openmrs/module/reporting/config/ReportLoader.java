@@ -19,6 +19,7 @@ import org.openmrs.module.reporting.common.ContentType;
 import org.openmrs.module.reporting.common.ObjectUtil;
 import org.openmrs.module.reporting.config.factory.DataSetFactory;
 import org.openmrs.module.reporting.dataset.definition.DataSetDefinition;
+import org.openmrs.module.reporting.evaluation.EvaluationUtil;
 import org.openmrs.module.reporting.evaluation.parameter.Mapped;
 import org.openmrs.module.reporting.evaluation.parameter.Parameter;
 import org.openmrs.module.reporting.report.ReportDesign;
@@ -167,7 +168,7 @@ public class ReportLoader {
         Object ret = null;
         try {
             if (stringVal != null) {
-                if (parameterType == String.class) {
+                if (parameterType == String.class || EvaluationUtil.isExpression(stringVal)) {
                     return stringVal;
                 }
                 else if (parameterType == Date.class) {
@@ -207,12 +208,12 @@ public class ReportLoader {
         for (Parameter reportParameter : rd.getParameters()) {
             Parameter parameter = new Parameter(reportParameter);
             mappedDsd.getParameterizable().addParameter(parameter);
-            if (parameter.getDefaultValue() != null) {
+            if (parameter.getDefaultValue() != null && !isExpressionDefault(parameter)) {
                 mappedDsd.addParameterMapping(parameter.getName(), parameter.getDefaultValue());
-                parameter.setDefaultValue(null);
             } else {
                 mappedDsd.addParameterMapping(parameter.getName(), "${" + parameter.getName() + "}");
             }
+            parameter.setDefaultValue(null);
         }
 
         // Next, if any data set parameters specify values for report parameters, or are new parameters, add these
@@ -238,6 +239,15 @@ public class ReportLoader {
         }
 
         rd.addDataSetDefinition(dataSetDescriptor.getKey(), mappedDsd);
+    }
+
+    /**
+     * @return true if the parameter is not a String and its default is an expression, which the report evaluator
+     *     fills in at run time, so its data sets take the report's value
+     */
+    private static boolean isExpressionDefault(Parameter parameter) {
+        return parameter.getType() != String.class && parameter.getDefaultValue() instanceof String
+                && EvaluationUtil.isExpression((String) parameter.getDefaultValue());
     }
 
     public static List<ReportDesign> constructReportDesigns(ReportDefinition reportDefinition, ReportDescriptor reportDescriptor) {

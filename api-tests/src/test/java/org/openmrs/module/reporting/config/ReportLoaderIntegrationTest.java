@@ -8,6 +8,7 @@ import org.openmrs.module.reporting.dataset.DataSetRow;
 import org.openmrs.module.reporting.dataset.definition.DataSetDefinition;
 import org.openmrs.module.reporting.evaluation.EvaluationContext;
 import org.openmrs.module.reporting.evaluation.parameter.Mapped;
+import org.openmrs.module.reporting.evaluation.parameter.Parameter;
 import org.openmrs.module.reporting.evaluation.querybuilder.SqlQueryBuilder;
 import org.openmrs.module.reporting.evaluation.service.EvaluationService;
 import org.openmrs.module.reporting.report.ReportData;
@@ -22,6 +23,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 
 import java.io.File;
+import java.text.SimpleDateFormat;
+import java.util.Date;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Properties;
@@ -123,6 +126,63 @@ public class ReportLoaderIntegrationTest extends BaseModuleContextSensitiveTest 
         assertThat(females.size(), is(rptFemales.size()));
         assertTrue(males.containsAll(rptMales));
         assertTrue(females.containsAll(rptFemales));
+    }
+
+    private ReportDefinition parameterDefaultsReport() throws Exception {
+        File descriptor = new File(getClass().getClassLoader()
+                .getResource("org/openmrs/module/reporting/config/parameterdefaults/parameterDefaultsReport.yml").toURI());
+        return ReportLoader.constructReportDefinition(ReportLoader.load(descriptor));
+    }
+
+    private static Date ymd(String date) throws Exception {
+        return new SimpleDateFormat("yyyy-MM-dd").parse(date);
+    }
+
+    private List<Integer> personIds(ReportData data) {
+        List<Integer> ids = new ArrayList<Integer>();
+        for (DataSetRow row : data.getDataSets().get("persons")) {
+            ids.add((Integer) row.getColumnValue("person_id"));
+        }
+        return ids;
+    }
+
+    @Test
+    public void shouldLoadAnExpressionDefaultAndMapTheDataSetToTheReportValue() throws Exception {
+        ReportDefinition rd = parameterDefaultsReport();
+        Parameter endDate = rd.getParameter("endDate");
+        assertThat(endDate.getDefaultValue(), is((Object) "${start_of_today}"));
+        Mapped<? extends DataSetDefinition> persons = rd.getDataSetDefinitions().get("persons");
+        assertThat(persons.getParameterMappings().get("endDate"), is((Object) "${endDate}"));
+        assertThat(persons.getParameterMappings().get("startDate"), is((Object) "${startDate}"));
+        assertThat(persons.getParameterMappings().get("requestedBy"), is((Object) "${generatedBy}"));
+    }
+
+    @Test
+    public void shouldEvaluateExpressionDefaultsOnTheServerWhenNoValueIsGiven() throws Exception {
+        ReportDefinition rd = parameterDefaultsReport();
+
+        ReportData data = reportDefinitionService.evaluate(rd, new EvaluationContext(ymd("2026-12-18")));
+
+        assertThat(data.getContext().getParameterValue("endDate"), is((Object) ymd("2026-12-18")));
+        assertThat(data.getContext().getParameterValue("startDate"), is((Object) ymd("2025-12-19")));
+        EvaluationContext dataSetContext = data.getDataSets().get("persons").getContext();
+        assertThat(dataSetContext.getParameterValue("endDate"), is((Object) ymd("2026-12-18")));
+        assertThat(dataSetContext.getParameterValue("startDate"), is((Object) ymd("2025-12-19")));
+    }
+
+    @Test
+    public void shouldUseASuppliedValueOverAnExpressionDefault() throws Exception {
+        ReportDefinition rd = parameterDefaultsReport();
+        EvaluationContext context = new EvaluationContext(ymd("2026-12-18"));
+        context.addParameterValue("endDate", ymd("1976-01-01"));
+
+        ReportData data = reportDefinitionService.evaluate(rd, context);
+
+        assertThat(data.getContext().getParameterValue("startDate"), is((Object) ymd("1975-01-02")));
+        SqlQueryBuilder query = new SqlQueryBuilder("select person_id from person where birthdate >= '1975-01-02' and birthdate <= '1976-01-01'");
+        List<Integer> expected = evaluationService.evaluateToList(query, Integer.class, new EvaluationContext());
+        assertThat(expected.isEmpty(), is(false));
+        assertThat(personIds(data), is(expected));
     }
 
     @Test
