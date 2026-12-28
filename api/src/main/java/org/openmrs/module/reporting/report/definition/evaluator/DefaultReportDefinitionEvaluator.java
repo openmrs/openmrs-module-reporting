@@ -31,6 +31,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * The default implementation of a {@link ReportDefinitionEvaluator} that
@@ -39,6 +42,8 @@ import java.util.Map;
  */
 @Handler(supports={ReportDefinition.class})
 public class DefaultReportDefinitionEvaluator implements ReportDefinitionEvaluator {
+
+	private static final Pattern EXPRESSION = Pattern.compile("\\$\\{([^}]*)\\}");
 
 	protected Log log = LogFactory.getLog(this.getClass());
 
@@ -95,8 +100,8 @@ public class DefaultReportDefinitionEvaluator implements ReportDefinitionEvaluat
 
 	/**
 	 * Gives each report parameter with no value, or a null one, its default. A text default is evaluated against
-	 * the context as a parameter mapping is, so ${start_of_today} or ${endDate-364d} becomes a date, and a
-	 * default that is one such expression waits for the default of the parameter it names.
+	 * the context as a parameter mapping is, so ${start_of_today} or ${endDate-364d} becomes a date, after the
+	 * defaults of the parameters its expressions name.
 	 */
 	private void applyParameterDefaults(ReportDefinition reportDefinition, EvaluationContext context) {
 		Map<String, Object> pending = new LinkedHashMap<String, Object>();
@@ -112,16 +117,12 @@ public class DefaultReportDefinitionEvaluator implements ReportDefinitionEvaluat
 				Map.Entry<String, Object> entry = i.next();
 				Object value = entry.getValue();
 				if (value instanceof String) {
-					String expression = (String) value;
-					boolean wholeExpression = EvaluationUtil.isExpression(expression);
-					if (wholeExpression) {
-						String unformatted = EvaluationUtil.stripExpression(expression).split("\\|", 2)[0];
-						if (pending.containsKey(EvaluationUtil.parseParameterNameFromExpression(unformatted))) {
-							continue;
-						}
+					String text = (String) value;
+					if (refersToAny(text, pending.keySet())) {
+						continue;
 					}
-					value = EvaluationUtil.evaluateExpression(expression, context);
-					if (wholeExpression && EvaluationUtil.stripExpression(expression).equals(value)) {
+					value = EvaluationUtil.evaluateExpression(text, context);
+					if (EvaluationUtil.isExpression(text) && EvaluationUtil.stripExpression(text).equals(value)) {
 						value = null;
 					}
 				}
@@ -133,5 +134,19 @@ public class DefaultReportDefinitionEvaluator implements ReportDefinitionEvaluat
 		if (!pending.isEmpty()) {
 			throw new ParameterException("The defaults of report parameters " + pending.keySet() + " refer to each other");
 		}
+	}
+
+	/**
+	 * @return true if any ${...} expression in the text names one of the given parameters
+	 */
+	private static boolean refersToAny(String text, Set<String> parameterNames) {
+		Matcher matcher = EXPRESSION.matcher(text);
+		while (matcher.find()) {
+			String unformatted = matcher.group(1).split(EvaluationUtil.FORMAT_SEPARATOR, 2)[0];
+			if (parameterNames.contains(EvaluationUtil.parseParameterNameFromExpression(unformatted))) {
+				return true;
+			}
+		}
+		return false;
 	}
 }

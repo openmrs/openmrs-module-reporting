@@ -24,8 +24,8 @@ import org.springframework.beans.factory.annotation.Qualifier;
 
 import java.io.File;
 import java.text.SimpleDateFormat;
-import java.util.Date;
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.List;
 import java.util.Properties;
 
@@ -33,6 +33,7 @@ import static org.hamcrest.CoreMatchers.endsWith;
 import static org.hamcrest.CoreMatchers.hasItems;
 import static org.hamcrest.CoreMatchers.is;
 import static org.hamcrest.CoreMatchers.notNullValue;
+import static org.hamcrest.CoreMatchers.nullValue;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.junit.Assert.assertTrue;
 import static org.openmrs.module.reporting.config.ReportLoader.getReportingDescriptorsConfigurationDir;
@@ -155,6 +156,7 @@ public class ReportLoaderIntegrationTest extends BaseModuleContextSensitiveTest 
         assertThat(persons.getParameterMappings().get("endDate"), is((Object) "${endDate}"));
         assertThat(persons.getParameterMappings().get("startDate"), is((Object) "${startDate}"));
         assertThat(persons.getParameterMappings().get("requestedBy"), is((Object) "${generatedBy}"));
+        assertThat(persons.getParameterizable().getParameter("endDate").getDefaultValue(), nullValue());
     }
 
     @Test

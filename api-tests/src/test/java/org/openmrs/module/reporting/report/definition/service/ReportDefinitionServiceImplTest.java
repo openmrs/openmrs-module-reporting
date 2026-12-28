@@ -16,6 +16,7 @@ import org.openmrs.module.reporting.dataset.definition.SqlDataSetDefinition;
 import org.openmrs.module.reporting.evaluation.EvaluationContext;
 import org.openmrs.module.reporting.evaluation.EvaluationException;
 import org.openmrs.module.reporting.evaluation.parameter.Parameter;
+import org.openmrs.module.reporting.evaluation.parameter.ParameterException;
 import org.openmrs.module.reporting.evaluation.parameter.ParameterizableUtil;
 import org.openmrs.module.reporting.report.ReportData;
 import org.openmrs.module.reporting.report.ReportRequest.Status;
@@ -29,12 +30,14 @@ import java.util.Date;
 
 
 import static org.hamcrest.Matchers.hasSize;
+import static org.hamcrest.Matchers.instanceOf;
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.notNullValue;
 import static org.hamcrest.Matchers.nullValue;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertThat;
+import static org.junit.Assert.fail;
 
 public class ReportDefinitionServiceImplTest extends BaseModuleContextSensitiveTest {
 	
@@ -177,12 +180,15 @@ public class ReportDefinitionServiceImplTest extends BaseModuleContextSensitiveT
 	public void evaluate_shouldFillInExpressionsWithinATextDefaultAndKeepPlainText() throws Exception {
 		ReportDefinition rd = new ReportDefinition();
 		rd.addParameter(new Parameter("title", "Title", String.class, null, "Run on ${start_of_today|yyyy-MM-dd}"));
+		rd.addParameter(new Parameter("heading", "Heading", String.class, null, "Ending ${endDate|yyyy-MM-dd}"));
 		rd.addParameter(new Parameter("frequency", "Frequency", String.class, null, "monthly"));
+		rd.addParameter(new Parameter("endDate", "End", Date.class, null, "${start_of_today-1d}"));
 
 		ReportData data = reportDefinitionService.evaluate(rd, new EvaluationContext(ymd("2026-12-18")));
 
 		assertThat(data.getContext().getParameterValue("title"), is((Object) "Run on 2026-12-18"));
 		assertThat(data.getContext().getParameterValue("frequency"), is((Object) "monthly"));
+		assertThat(data.getContext().getParameterValue("heading"), is((Object) "Ending 2026-12-17"));
 	}
 
 	@Test
@@ -191,14 +197,21 @@ public class ReportDefinitionServiceImplTest extends BaseModuleContextSensitiveT
 
 		ReportData data = reportDefinitionService.evaluate(rd, new EvaluationContext(ymd("2026-12-18")));
 
+		assertThat(data.getContext().getParameterValue("startDate"), nullValue());
 		assertThat(dataSetValue(data, "startDate"), nullValue());
 		assertThat(dataSetValue(data, "endDate"), is((Object) ymd("2026-12-18")));
 	}
 
-	@Test(expected = EvaluationException.class)
+	@Test
 	public void evaluate_shouldFailWhenDefaultsReferToEachOther() throws Exception {
 		ReportDefinition rd = reportWithDefaults("${endDate-1d}", "${startDate+1d}");
 
-		reportDefinitionService.evaluate(rd, new EvaluationContext(ymd("2026-12-18")));
+		try {
+			reportDefinitionService.evaluate(rd, new EvaluationContext(ymd("2026-12-18")));
+			fail("Defaults that refer to each other should fail the evaluation");
+		}
+		catch (EvaluationException e) {
+			assertThat(e.getCause(), instanceOf(ParameterException.class));
+		}
 	}
 }

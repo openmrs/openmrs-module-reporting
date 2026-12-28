@@ -13,6 +13,7 @@ import java.util.ArrayList;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 
 import static org.hamcrest.CoreMatchers.endsWith;
 import static org.hamcrest.CoreMatchers.is;
@@ -232,6 +233,7 @@ public class ReportLoaderTest {
     @Test
     public void getParameterValue_shouldKeepAnExpressionWhateverTheParameterType() throws Exception {
         assertThat(ReportLoader.getParameterValue(Date.class, "${start_of_today}"), is((Object) "${start_of_today}"));
+        assertThat(ReportLoader.getParameterValue(Locale.class, "${locale}"), is((Object) "${locale}"));
         assertThat(ReportLoader.getParameterValue(Date.class, "2026-12-18"), is((Object) new SimpleDateFormat("yyyy-MM-dd").parse("2026-12-18")));
     }
 
