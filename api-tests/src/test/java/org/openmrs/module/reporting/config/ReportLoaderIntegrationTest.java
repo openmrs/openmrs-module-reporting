@@ -168,6 +168,9 @@ public class ReportLoaderIntegrationTest extends BaseModuleContextSensitiveTest 
         EvaluationContext dataSetContext = data.getDataSets().get("persons").getContext();
         assertThat(dataSetContext.getParameterValue("endDate"), is((Object) ymd("2026-12-18")));
         assertThat(dataSetContext.getParameterValue("startDate"), is((Object) ymd("2025-12-19")));
+        EvaluationContext dayBeforeContext = data.getDataSets().get("personsToDayBefore").getContext();
+        assertThat(dayBeforeContext.getParameterValue("endDate"), is((Object) ymd("2026-12-17")));
+        assertThat(dayBeforeContext.getParameterValue("startDate"), is((Object) ymd("2025-12-19")));
     }
 
     @Test

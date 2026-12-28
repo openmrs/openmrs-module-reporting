@@ -19,3 +19,10 @@ datasets:
   - key: "persons"
     type: "sql"
     config: "sql/personsBornBetween.sql"
+  - key: "personsToDayBefore"
+    type: "sql"
+    config: "sql/personsBornBetween.sql"
+    parameters:
+      - key: "endDate"
+        type: "java.util.Date"
+        value: "${endDate-1d}"
