@@ -99,9 +99,7 @@ public class DefaultReportDefinitionEvaluator implements ReportDefinitionEvaluat
 	}
 
 	/**
-	 * Gives each report parameter with no value, or a null one, its default. A text default is evaluated against
-	 * the context as a parameter mapping is, so ${start_of_today} or ${endDate-364d} becomes a date, after the
-	 * defaults of the parameters its expressions name.
+	 * A parameter supplied as null gets its default too, because reportingrest sends every parameter, null included.
 	 */
 	private void applyParameterDefaults(ReportDefinition reportDefinition, EvaluationContext context) {
 		Map<String, Object> pending = new LinkedHashMap<String, Object>();
@@ -136,9 +134,6 @@ public class DefaultReportDefinitionEvaluator implements ReportDefinitionEvaluat
 		}
 	}
 
-	/**
-	 * @return true if any ${...} expression in the text names one of the given parameters
-	 */
 	private static boolean refersToAny(String text, Set<String> parameterNames) {
 		Matcher matcher = EXPRESSION.matcher(text);
 		while (matcher.find()) {
