@@ -208,7 +208,7 @@ public class ReportLoader {
         for (Parameter reportParameter : rd.getParameters()) {
             Parameter parameter = new Parameter(reportParameter);
             mappedDsd.getParameterizable().addParameter(parameter);
-            if (parameter.getDefaultValue() != null && !isExpressionDefault(parameter)) {
+            if (parameter.getDefaultValue() != null && !EvaluationUtil.isExpressionDefault(parameter)) {
                 mappedDsd.addParameterMapping(parameter.getName(), parameter.getDefaultValue());
             } else {
                 mappedDsd.addParameterMapping(parameter.getName(), "${" + parameter.getName() + "}");
@@ -239,15 +239,6 @@ public class ReportLoader {
         }
 
         rd.addDataSetDefinition(dataSetDescriptor.getKey(), mappedDsd);
-    }
-
-    /**
-     * A String parameter is left out for compatibility: its value, expression or not, was read as text and pinned on
-     * the data set before expression defaults existed, and un-pinning it would change what those reports return.
-     */
-    private static boolean isExpressionDefault(Parameter parameter) {
-        return parameter.getType() != String.class && parameter.getDefaultValue() instanceof String
-                && EvaluationUtil.isExpression((String) parameter.getDefaultValue());
     }
 
     public static List<ReportDesign> constructReportDesigns(ReportDefinition reportDefinition, ReportDescriptor reportDescriptor) {

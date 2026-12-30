@@ -147,7 +147,7 @@ public class ReportServiceTest extends BaseModuleContextSensitiveTest {
 
 
 	@Test
-	public void runReport_shouldGiveAScheduledRequestsParameterLeftNullItsDefaultOnTheDayItRuns() throws Exception {
+	public void runReport_shouldEvaluateAScheduledRequestsExpressionDefaultsAgainOnEachRun() throws Exception {
 		ReportDefinition rptDef = new ReportDefinition();
 		rptDef.addParameter(new Parameter("startDate", "Start", Date.class, null, "${endDate-364d}"));
 		rptDef.addParameter(new Parameter("endDate", "End", Date.class, null, "${start_of_today}"));
@@ -156,23 +156,19 @@ public class ReportServiceTest extends BaseModuleContextSensitiveTest {
 		sqlDef.addParameter(new Parameter("startDate", "Start", Date.class));
 		sqlDef.addParameter(new Parameter("endDate", "End", Date.class));
 		rptDef.addDataSetDefinition(sqlDef, ParameterizableUtil.createParameterMappings("startDate=${startDate},endDate=${endDate}"));
-
 		Mapped<ReportDefinition> mappedReport = new Mapped<ReportDefinition>(rptDef, null);
-		mappedReport.getParameterMappings().put("startDate", null);
-		mappedReport.getParameterMappings().put("endDate", null);
-		ReportRequest scheduled = new ReportRequest(mappedReport, null, null, Priority.NORMAL, "0 0 1 * * ?");
-		ReportRequest run = new ReportRequest();
-		run.setReportDefinition(scheduled.getReportDefinition());
-		run.setPriority(scheduled.getPriority());
 
-		Date startOfDayBefore = DateUtil.getStartOfDay(new Date());
-		Report report = Context.getService(ReportService.class).runReport(run);
-		Date startOfDayAfter = DateUtil.getStartOfDay(new Date());
+		for (Date runDate : new Date[] { newDate(2026, Calendar.MARCH, 3, 9, 0, 0), newDate(2026, Calendar.DECEMBER, 18, 15, 30, 0) }) {
+			ReportRequest run = new ReportRequest(mappedReport, null, null, Priority.NORMAL, null);
+			run.setEvaluationDate(runDate);
 
-		Date endDate = (Date) report.getReportData().getContext().getParameterValue("endDate");
-		assertTrue(endDate + " is not the day the request ran", endDate.equals(startOfDayBefore) || endDate.equals(startOfDayAfter));
-		assertEquals(DateUtil.adjustDate(endDate, -364, Calendar.DATE),
-		    report.getReportData().getContext().getParameterValue("startDate"));
+			Report report = Context.getService(ReportService.class).runReport(run);
+
+			Date startOfRunDay = DateUtil.getStartOfDay(runDate);
+			assertEquals(startOfRunDay, report.getReportData().getContext().getParameterValue("endDate"));
+			assertEquals(DateUtil.adjustDate(startOfRunDay, -364, Calendar.DATE),
+			    report.getReportData().getContext().getParameterValue("startDate"));
+		}
 	}
 
 	/**

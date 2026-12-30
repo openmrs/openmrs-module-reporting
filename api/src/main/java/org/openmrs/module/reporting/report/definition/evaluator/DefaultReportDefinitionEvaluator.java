@@ -28,6 +28,8 @@ import org.openmrs.module.reporting.report.ReportData;
 import org.openmrs.module.reporting.report.definition.ReportDefinition;
 import org.springframework.beans.factory.annotation.Autowired;
 
+import java.util.Collections;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -64,8 +66,7 @@ public class DefaultReportDefinitionEvaluator implements ReportDefinitionEvaluat
 
 		log.debug("Evaluating report: " + reportDefinition + "(" + context.getParameterValues() + ")");
 
-		context = ObjectUtil.nvl(context, new EvaluationContext()).shallowCopy();
-		applyParameterDefaults(reportDefinition, context);
+		context = applyExpressionDefaults(reportDefinition, ObjectUtil.nvl(context, new EvaluationContext()));
 		ReportData data = new ReportData(reportDefinition, context);
 
 		// We do this first so that we do not clear the cache between data sets if not necessary
@@ -98,50 +99,65 @@ public class DefaultReportDefinitionEvaluator implements ReportDefinitionEvaluat
 		return data;
 	}
 
-	/**
-	 * A parameter supplied as null gets its default too, because reportingrest sends every parameter, null included.
-	 */
-	private void applyParameterDefaults(ReportDefinition reportDefinition, EvaluationContext context) {
-		Map<String, Object> pending = new LinkedHashMap<String, Object>();
+	private EvaluationContext applyExpressionDefaults(ReportDefinition reportDefinition, EvaluationContext context) {
+		Map<String, String> pending = new LinkedHashMap<String, String>();
+		Set<String> known = new HashSet<String>(context.getParameterValues().keySet());
+		known.addAll(context.getContextValues().keySet());
 		for (Parameter parameter : reportDefinition.getParameters()) {
-			if (parameter.getDefaultValue() != null && context.getParameterValue(parameter.getName()) == null) {
-				pending.put(parameter.getName(), parameter.getDefaultValue());
+			known.add(parameter.getName());
+			// Null counts as no value: reportingrest passes every parameter, null included.
+			if (EvaluationUtil.isExpressionDefault(parameter) && context.getParameterValue(parameter.getName()) == null) {
+				pending.put(parameter.getName(), (String) parameter.getDefaultValue());
 			}
 		}
+		if (pending.isEmpty()) {
+			return context;
+		}
+		for (Map.Entry<String, String> entry : pending.entrySet()) {
+			Set<String> unknown = referencedNames(entry.getValue());
+			unknown.removeAll(known);
+			if (!unknown.isEmpty()) {
+				throw new ParameterException("The default of report parameter " + entry.getKey() + ", " + entry.getValue()
+				        + ", refers to " + unknown + ", which is neither a report parameter nor a context value");
+			}
+		}
+		EvaluationContext withDefaults = context.shallowCopy();
 		boolean progress = true;
 		while (progress && !pending.isEmpty()) {
 			progress = false;
-			for (Iterator<Map.Entry<String, Object>> i = pending.entrySet().iterator(); i.hasNext();) {
-				Map.Entry<String, Object> entry = i.next();
-				Object value = entry.getValue();
-				if (value instanceof String) {
-					String text = (String) value;
-					if (refersToAny(text, pending.keySet())) {
-						continue;
-					}
-					value = EvaluationUtil.evaluateExpression(text, context);
-					if (EvaluationUtil.isExpression(text) && EvaluationUtil.stripExpression(text).equals(value)) {
-						value = null;
-					}
+			for (Iterator<Map.Entry<String, String>> i = pending.entrySet().iterator(); i.hasNext();) {
+				Map.Entry<String, String> entry = i.next();
+				if (!Collections.disjoint(referencedNames(entry.getValue()), pending.keySet())) {
+					continue;
 				}
-				context.addParameterValue(entry.getKey(), value);
+				Parameter parameter = reportDefinition.getParameter(entry.getKey());
+				Object value = EvaluationUtil.evaluateExpression(entry.getValue(), withDefaults);
+				if (EvaluationUtil.stripExpression(entry.getValue()).equals(value)) {
+					value = null;
+				}
+				if (value != null && parameter.getCollectionType() == null && !parameter.getType().isInstance(value)) {
+					throw new ParameterException("The default of report parameter " + entry.getKey() + ", "
+					        + entry.getValue() + ", gives a " + value.getClass().getName() + ", not a "
+					        + parameter.getType().getName());
+				}
+				withDefaults.addParameterValue(entry.getKey(), value);
 				i.remove();
 				progress = true;
 			}
 		}
 		if (!pending.isEmpty()) {
-			throw new ParameterException("The defaults of report parameters " + pending.keySet() + " refer to themselves or to each other");
+			throw new ParameterException("The defaults of report parameters " + pending.keySet() + " refer to each other");
 		}
+		return withDefaults;
 	}
 
-	private static boolean refersToAny(String text, Set<String> parameterNames) {
-		Matcher matcher = EXPRESSION.matcher(text);
+	private static Set<String> referencedNames(String expression) {
+		Set<String> names = new HashSet<String>();
+		Matcher matcher = EXPRESSION.matcher(expression);
 		while (matcher.find()) {
 			String unformatted = matcher.group(1).split(EvaluationUtil.FORMAT_SEPARATOR, 2)[0];
-			if (parameterNames.contains(EvaluationUtil.parseParameterNameFromExpression(unformatted))) {
-				return true;
-			}
+			names.add(EvaluationUtil.parseParameterNameFromExpression(unformatted).trim());
 		}
-		return false;
+		return names;
 	}
 }

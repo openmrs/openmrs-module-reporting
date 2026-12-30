@@ -16,6 +16,7 @@ import org.openmrs.module.reporting.common.ObjectUtil;
 import org.openmrs.module.reporting.evaluation.caching.Caching;
 import org.openmrs.module.reporting.evaluation.caching.CachingStrategy;
 import org.openmrs.module.reporting.evaluation.caching.NoCachingStrategy;
+import org.openmrs.module.reporting.evaluation.parameter.Parameter;
 import org.openmrs.module.reporting.evaluation.parameter.ParameterException;
 
 import java.util.Date;
@@ -61,6 +62,18 @@ public class EvaluationUtil {
 	 */
 	public static boolean isExpression(String s) {
 		return s != null && s.startsWith(EXPRESSION_START) && s.endsWith(EXPRESSION_END);
+	}
+	
+	/**
+	 * Returns true if the passed parameter's default value is an expression to evaluate each time the report runs,
+	 * such as {@code ${start_of_today}} or {@code ${endDate-364d}}. Only a parameter whose type is not String
+	 * qualifies, so that a text default containing an expression keeps the meaning it has always had.
+	 * @param parameter the parameter to check
+	 * @return true if the parameter is not a String and its default value is a String expression
+	 */
+	public static boolean isExpressionDefault(Parameter parameter) {
+		return parameter.getType() != String.class && parameter.getDefaultValue() instanceof String
+		        && isExpression((String) parameter.getDefaultValue());
 	}
 	
 	/**

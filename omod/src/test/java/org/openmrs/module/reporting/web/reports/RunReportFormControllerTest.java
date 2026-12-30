@@ -1,0 +1,140 @@
+/**
+ * This Source Code Form is subject to the terms of the Mozilla Public License,
+ * v. 2.0. If a copy of the MPL was not distributed with this file, You can
+ * obtain one at http://mozilla.org/MPL/2.0/. OpenMRS is also distributed under
+ * the terms of the Healthcare Disclaimer located at http://openmrs.org/license.
+ *
+ * Copyright (C) OpenMRS Inc. OpenMRS is a registered trademark and the OpenMRS
+ * graphic logo is a trademark of OpenMRS Inc.
+ */
+package org.openmrs.module.reporting.web.reports;
+
+import org.junit.After;
+import org.junit.Before;
+import org.junit.Test;
+import org.mockito.ArgumentCaptor;
+import org.openmrs.User;
+import org.openmrs.api.context.Context;
+import org.openmrs.api.context.ServiceContext;
+import org.openmrs.api.context.UserContext;
+import org.openmrs.module.reporting.evaluation.parameter.Parameter;
+import org.openmrs.module.reporting.report.ReportRequest;
+import org.openmrs.module.reporting.report.definition.ReportDefinition;
+import org.openmrs.module.reporting.report.definition.service.ReportDefinitionService;
+import org.openmrs.module.reporting.report.renderer.RenderingMode;
+import org.openmrs.module.reporting.report.renderer.ReportRenderer;
+import org.openmrs.module.reporting.report.service.ReportService;
+import org.openmrs.module.reporting.web.reports.RunReportFormController.CommandObject;
+import org.springframework.validation.BindException;
+
+import javax.servlet.http.HttpServletRequest;
+import javax.servlet.http.HttpServletResponse;
+import java.util.Date;
+import java.util.Map;
+
+import static org.hamcrest.MatcherAssert.assertThat;
+import static org.hamcrest.Matchers.hasEntry;
+import static org.hamcrest.Matchers.is;
+import static org.hamcrest.Matchers.not;
+import static org.hamcrest.Matchers.hasKey;
+import static org.mockito.AdditionalAnswers.returnsFirstArg;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.spy;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+public class RunReportFormControllerTest {
+
+	private final RunReportFormController controller = new RunReportFormController();
+
+	private final Date fixedDate = new Date(0);
+
+	@Before
+	public void setUp() {
+		UserContext userContext = mock(UserContext.class);
+		when(userContext.getAuthenticatedUser()).thenReturn(new User());
+		Context.setUserContext(userContext);
+	}
+
+	@After
+	public void tearDown() {
+		Context.clearUserContext();
+		ServiceContext.destroyInstance();
+	}
+
+	@Test
+	public void formBackingObject_shouldOfferAnExpressionDefaultAsAnExpressionAndOtherDefaultsAsValues() throws Exception {
+		CommandObject command = newRunForm(new Parameter("endDate", "End date", Date.class, null, "${start_of_today}"),
+		    new Parameter("startDate", "Start date", Date.class, null, fixedDate),
+		    new Parameter("label", "Label", String.class, null, "${start_of_today}"));
+
+		assertThat(command.getExpressions(), hasEntry("endDate", "${start_of_today}"));
+		assertThat(command.getUserEnteredParams(), hasEntry("startDate", (Object) fixedDate));
+		assertThat(command.getUserEnteredParams(), hasEntry("label", (Object) "${start_of_today}"));
+		assertThat(command.getExpressions(), not(hasKey("startDate")));
+		assertThat(command.getExpressions(), not(hasKey("label")));
+	}
+
+	@Test
+	public void validate_shouldAcceptARequiredParameterWhoseExpressionDefaultIsOffered() throws Exception {
+		CommandObject command = newRunForm(new Parameter("endDate", "End date", Date.class, null, "${start_of_today}"));
+		BindException errors = new BindException(command, "command");
+
+		controller.validate(command, errors);
+
+		assertThat(errors.hasFieldErrors("userEnteredParams[endDate]"), is(false));
+		assertThat(errors.hasFieldErrors("expressions[endDate]"), is(false));
+	}
+
+	@Test
+	public void validate_shouldRequireARequiredParameterTheUserLeftEmpty() throws Exception {
+		CommandObject command = newRunForm(new Parameter("endDate", "End date", Date.class, null, "${start_of_today}"));
+		command.getExpressions().put("endDate", "");
+		BindException errors = new BindException(command, "command");
+
+		controller.validate(command, errors);
+
+		assertThat(errors.hasFieldErrors("userEnteredParams[endDate]"), is(true));
+	}
+
+	@Test
+	public void onSubmit_shouldMapAnOfferedExpressionDefaultToItsExpression() throws Exception {
+		CommandObject command = spy(newRunForm(new Parameter("endDate", "End date", Date.class, null, "${start_of_today}")));
+
+		Map<String, Object> mappings = submit(command);
+
+		assertThat(mappings, hasEntry("endDate", (Object) "${start_of_today}"));
+	}
+
+	private CommandObject newRunForm(Parameter... parameters) throws Exception {
+		ReportDefinition reportDefinition = new ReportDefinition();
+		for (Parameter parameter : parameters) {
+			reportDefinition.addParameter(parameter);
+		}
+		ReportDefinitionService reportDefinitionService = mock(ReportDefinitionService.class);
+		when(reportDefinitionService.getDefinitionByUuid(reportDefinition.getUuid())).thenReturn(reportDefinition);
+		ServiceContext.getInstance().setService(ReportDefinitionService.class, reportDefinitionService);
+		ServiceContext.getInstance().setService(ReportService.class, mock(ReportService.class));
+		HttpServletRequest request = mock(HttpServletRequest.class);
+		when(request.getParameter("reportId")).thenReturn(reportDefinition.getUuid());
+		return (CommandObject) controller.formBackingObject(request);
+	}
+
+	private Map<String, Object> submit(CommandObject command) throws Exception {
+		ReportRenderer renderer = mock(ReportRenderer.class);
+		when(renderer.canRender(command.getReportDefinition())).thenReturn(true);
+		doReturn(new RenderingMode(renderer, "Renderer", null, 0)).when(command).getSelectedMode();
+		ReportService reportService = mock(ReportService.class);
+		when(reportService.queueReport(any(ReportRequest.class))).then(returnsFirstArg());
+		ServiceContext.getInstance().setService(ReportService.class, reportService);
+
+		controller.onSubmit(mock(HttpServletRequest.class), mock(HttpServletResponse.class), command,
+		    new BindException(command, "command"));
+
+		ArgumentCaptor<ReportRequest> queued = ArgumentCaptor.forClass(ReportRequest.class);
+		verify(reportService).queueReport(queued.capture());
+		return queued.getValue().getReportDefinition().getParameterMappings();
+	}
+}
