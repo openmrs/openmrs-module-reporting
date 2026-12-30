@@ -15,6 +15,7 @@ import org.junit.Before;
 import org.junit.Test;
 import org.openmrs.api.context.Context;
 import org.openmrs.module.reporting.cohort.definition.GenderCohortDefinition;
+import org.openmrs.module.reporting.common.DateUtil;
 import org.openmrs.module.reporting.common.TestUtil;
 import org.openmrs.module.reporting.dataset.definition.CohortCrossTabDataSetDefinition;
 import org.openmrs.module.reporting.dataset.definition.SqlDataSetDefinition;
@@ -144,6 +145,31 @@ public class ReportServiceTest extends BaseModuleContextSensitiveTest {
 		String s = new String(report.getRenderedOutput());
 	}
 
+
+	@Test
+	public void runReport_shouldEvaluateAScheduledRequestsExpressionDefaultsAgainOnEachRun() throws Exception {
+		ReportDefinition rptDef = new ReportDefinition();
+		rptDef.addParameter(new Parameter("startDate", "Start", Date.class, null, "${endDate-364d}"));
+		rptDef.addParameter(new Parameter("endDate", "End", Date.class, null, "${start_of_today}"));
+		SqlDataSetDefinition sqlDef = new SqlDataSetDefinition("born between", null,
+		        "select person_id from person where birthdate between :startDate and :endDate");
+		sqlDef.addParameter(new Parameter("startDate", "Start", Date.class));
+		sqlDef.addParameter(new Parameter("endDate", "End", Date.class));
+		rptDef.addDataSetDefinition(sqlDef, ParameterizableUtil.createParameterMappings("startDate=${startDate},endDate=${endDate}"));
+		Mapped<ReportDefinition> mappedReport = new Mapped<ReportDefinition>(rptDef, null);
+
+		for (Date runDate : new Date[] { newDate(2026, Calendar.MARCH, 3, 9, 0, 0), newDate(2026, Calendar.DECEMBER, 18, 15, 30, 0) }) {
+			ReportRequest run = new ReportRequest(mappedReport, null, null, Priority.NORMAL, null);
+			run.setEvaluationDate(runDate);
+
+			Report report = Context.getService(ReportService.class).runReport(run);
+
+			Date startOfRunDay = DateUtil.getStartOfDay(runDate);
+			assertEquals(startOfRunDay, report.getReportData().getContext().getParameterValue("endDate"));
+			assertEquals(DateUtil.adjustDate(startOfRunDay, -364, Calendar.DATE),
+			    report.getReportData().getContext().getParameterValue("startDate"));
+		}
+	}
 
 	/**
 	 * @verifies save a report processor configuration

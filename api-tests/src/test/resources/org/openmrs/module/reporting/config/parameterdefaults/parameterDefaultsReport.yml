@@ -1,0 +1,28 @@
+key: "parameterdefaults"
+uuid: "6b1f0a6e-3c55-4c7e-9a64-5f1b7d0e9a31"
+name: "parameter.defaults.name"
+parameters:
+  - key: "startDate"
+    type: "java.util.Date"
+    label: "startDate.label"
+    required: false
+    value: "${endDate-364d}"
+  - key: "endDate"
+    type: "java.util.Date"
+    label: "endDate.label"
+    required: false
+    value: "${start_of_today}"
+  - key: "requestedBy"
+    label: "requestedBy.label"
+    value: "${generatedBy}"
+datasets:
+  - key: "persons"
+    type: "sql"
+    config: "sql/personsBornBetween.sql"
+  - key: "personsToDayBefore"
+    type: "sql"
+    config: "sql/personsBornBetween.sql"
+    parameters:
+      - key: "endDate"
+        type: "java.util.Date"
+        value: "${endDate-1d}"

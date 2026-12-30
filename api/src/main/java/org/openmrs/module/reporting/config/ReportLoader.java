@@ -19,6 +19,7 @@ import org.openmrs.module.reporting.common.ContentType;
 import org.openmrs.module.reporting.common.ObjectUtil;
 import org.openmrs.module.reporting.config.factory.DataSetFactory;
 import org.openmrs.module.reporting.dataset.definition.DataSetDefinition;
+import org.openmrs.module.reporting.evaluation.EvaluationUtil;
 import org.openmrs.module.reporting.evaluation.parameter.Mapped;
 import org.openmrs.module.reporting.evaluation.parameter.Parameter;
 import org.openmrs.module.reporting.report.ReportDesign;
@@ -167,7 +168,7 @@ public class ReportLoader {
         Object ret = null;
         try {
             if (stringVal != null) {
-                if (parameterType == String.class) {
+                if (parameterType == String.class || EvaluationUtil.isExpression(stringVal)) {
                     return stringVal;
                 }
                 else if (parameterType == Date.class) {
@@ -207,12 +208,12 @@ public class ReportLoader {
         for (Parameter reportParameter : rd.getParameters()) {
             Parameter parameter = new Parameter(reportParameter);
             mappedDsd.getParameterizable().addParameter(parameter);
-            if (parameter.getDefaultValue() != null) {
+            if (parameter.getDefaultValue() != null && !EvaluationUtil.isExpressionDefault(parameter)) {
                 mappedDsd.addParameterMapping(parameter.getName(), parameter.getDefaultValue());
-                parameter.setDefaultValue(null);
             } else {
                 mappedDsd.addParameterMapping(parameter.getName(), "${" + parameter.getName() + "}");
             }
+            parameter.setDefaultValue(null);
         }
 
         // Next, if any data set parameters specify values for report parameters, or are new parameters, add these

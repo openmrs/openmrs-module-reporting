@@ -12,19 +12,34 @@ package org.openmrs.module.reporting.report.definition.service;
 
 import org.junit.Test;
 import org.openmrs.api.context.Context;
+import org.openmrs.module.reporting.dataset.definition.SqlDataSetDefinition;
+import org.openmrs.module.reporting.evaluation.EvaluationContext;
+import org.openmrs.module.reporting.evaluation.EvaluationException;
+import org.openmrs.module.reporting.evaluation.parameter.Parameter;
+import org.openmrs.module.reporting.evaluation.parameter.ParameterException;
+import org.openmrs.module.reporting.evaluation.parameter.ParameterizableUtil;
+import org.openmrs.module.reporting.report.ReportData;
 import org.openmrs.module.reporting.report.ReportRequest.Status;
 import org.openmrs.module.reporting.report.definition.ReportDefinition;
 import org.openmrs.module.reporting.report.service.ReportService;
 import org.openmrs.test.BaseModuleContextSensitiveTest;
 import org.springframework.beans.factory.annotation.Autowired;
 
+import java.text.SimpleDateFormat;
+import java.util.Date;
 
+
+import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasSize;
+import static org.hamcrest.Matchers.instanceOf;
+import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.notNullValue;
 import static org.hamcrest.Matchers.nullValue;
+import static org.hamcrest.Matchers.sameInstance;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertThat;
+import static org.junit.Assert.fail;
 
 public class ReportDefinitionServiceImplTest extends BaseModuleContextSensitiveTest {
 	
@@ -91,5 +106,120 @@ public class ReportDefinitionServiceImplTest extends BaseModuleContextSensitiveT
 
 		assertNull(reportService.getReportRequestByUuid("h8a82b63-1066-4c1d-9b43-b405851fc467"));
 		assertNull(reportService.getReportRequestByUuid("b0a82b63-1066-4c1d-9b43-b405851fc467"));
+	}
+
+	private static final String DATA_SET = "persons";
+
+	private static Date ymd(String date) throws Exception {
+		return new SimpleDateFormat("yyyy-MM-dd").parse(date);
+	}
+
+	private ReportDefinition reportWithDefaults(Object startDateDefault, Object endDateDefault) {
+		ReportDefinition rd = new ReportDefinition();
+		rd.addParameter(new Parameter("startDate", "Start", Date.class, null, startDateDefault));
+		rd.addParameter(new Parameter("endDate", "End", Date.class, null, endDateDefault));
+		SqlDataSetDefinition dsd = new SqlDataSetDefinition(DATA_SET, null,
+		        "select person_id from person where birthdate between :startDate and :endDate");
+		dsd.addParameter(new Parameter("startDate", "Start", Date.class));
+		dsd.addParameter(new Parameter("endDate", "End", Date.class));
+		rd.addDataSetDefinition(DATA_SET, dsd,
+		    ParameterizableUtil.createParameterMappings("startDate=${startDate},endDate=${endDate}"));
+		return rd;
+	}
+
+	private static Object dataSetValue(ReportData data, String parameterName) {
+		return data.getDataSets().get(DATA_SET).getContext().getParameterValue(parameterName);
+	}
+
+	@Test
+	public void evaluate_shouldGiveAParameterWithNoValueItsExpressionDefaultAsOfTheEvaluationDate() throws Exception {
+		ReportDefinition rd = reportWithDefaults("${endDate-364d}", "${start_of_today}");
+		EvaluationContext context = new EvaluationContext(ymd("2026-12-18"));
+
+		ReportData data = reportDefinitionService.evaluate(rd, context);
+
+		assertThat(dataSetValue(data, "endDate"), is((Object) ymd("2026-12-18")));
+		assertThat(dataSetValue(data, "startDate"), is((Object) ymd("2025-12-19")));
+		assertThat(data.getContext().getParameterValue("endDate"), is((Object) ymd("2026-12-18")));
+		assertThat(context.containsParameter("endDate"), is(false));
+	}
+
+	@Test
+	public void evaluate_shouldGiveAParameterSuppliedAsNullItsDefault() throws Exception {
+		ReportDefinition rd = reportWithDefaults("${endDate-364d}", "${start_of_today}");
+		EvaluationContext context = new EvaluationContext(ymd("2026-12-18"));
+		context.addParameterValue("startDate", null);
+		context.addParameterValue("endDate", null);
+
+		ReportData data = reportDefinitionService.evaluate(rd, context);
+
+		assertThat(dataSetValue(data, "endDate"), is((Object) ymd("2026-12-18")));
+		assertThat(dataSetValue(data, "startDate"), is((Object) ymd("2025-12-19")));
+	}
+
+	@Test
+	public void evaluate_shouldLeaveParametersWithFixedOrTextDefaultsAsTheCallerGaveThem() throws Exception {
+		ReportDefinition rd = reportWithDefaults(ymd("2020-01-01"), ymd("2020-12-31"));
+		rd.addParameter(new Parameter("label", "Label", String.class, null, "${start_of_today|yyyy-MM-dd}"));
+		rd.addParameter(new Parameter("frequency", "Frequency", String.class, null, "monthly"));
+		EvaluationContext context = new EvaluationContext(ymd("2026-12-18"));
+
+		ReportData data = reportDefinitionService.evaluate(rd, context);
+
+		assertThat(data.getContext(), sameInstance(context));
+		assertThat(dataSetValue(data, "startDate"), nullValue());
+		assertThat(dataSetValue(data, "endDate"), nullValue());
+		assertThat(data.getContext().getParameterValue("label"), nullValue());
+		assertThat(data.getContext().getParameterValue("frequency"), nullValue());
+	}
+
+	@Test
+	public void evaluate_shouldGiveNullForADefaultThatNamesAParameterWithNoValue() throws Exception {
+		ReportDefinition rd = reportWithDefaults("${endDate-364d}", null);
+
+		ReportData data = reportDefinitionService.evaluate(rd, new EvaluationContext(ymd("2026-12-18")));
+
+		assertThat(dataSetValue(data, "startDate"), nullValue());
+		assertThat(dataSetValue(data, "endDate"), nullValue());
+	}
+
+	@Test
+	public void evaluate_shouldFailForADefaultThatNamesNoKnownValue() throws Exception {
+		ReportDefinition rd = reportWithDefaults("${start_of_tody}", "${start_of_today}");
+
+		try {
+			reportDefinitionService.evaluate(rd, new EvaluationContext(ymd("2026-12-18")));
+			fail("A default naming no parameter or context value should fail the evaluation");
+		}
+		catch (EvaluationException e) {
+			assertThat(e.getCause(), instanceOf(ParameterException.class));
+			assertThat(e.getCause().getMessage(), containsString("start_of_tody"));
+		}
+	}
+
+	@Test
+	public void evaluate_shouldFailForADefaultThatGivesAValueOfAnotherType() throws Exception {
+		ReportDefinition rd = reportWithDefaults("${start_of_today|yyyy-MM-dd}", "${start_of_today}");
+
+		try {
+			reportDefinitionService.evaluate(rd, new EvaluationContext(ymd("2026-12-18")));
+			fail("A Date parameter's default that gives text should fail the evaluation");
+		}
+		catch (EvaluationException e) {
+			assertThat(e.getCause(), instanceOf(ParameterException.class));
+		}
+	}
+
+	@Test
+	public void evaluate_shouldFailWhenDefaultsReferToEachOther() throws Exception {
+		ReportDefinition rd = reportWithDefaults("${endDate-1d}", "${startDate+1d}");
+
+		try {
+			reportDefinitionService.evaluate(rd, new EvaluationContext(ymd("2026-12-18")));
+			fail("Defaults that refer to each other should fail the evaluation");
+		}
+		catch (EvaluationException e) {
+			assertThat(e.getCause(), instanceOf(ParameterException.class));
+		}
 	}
 }
