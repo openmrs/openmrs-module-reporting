@@ -65,47 +65,37 @@ public class RunReportFormControllerTest {
 	}
 
 	@Test
-	public void formBackingObject_shouldOfferAnExpressionDefaultAsAnExpressionAndOtherDefaultsAsValues() throws Exception {
+	public void formBackingObject_shouldLeaveAnExpressionDefaultBlankAndFillInOtherDefaults() throws Exception {
 		CommandObject command = newRunForm(new Parameter("endDate", "End date", Date.class, null, "${start_of_today}"),
 		    new Parameter("startDate", "Start date", Date.class, null, fixedDate),
 		    new Parameter("label", "Label", String.class, null, "${start_of_today}"));
 
-		assertThat(command.getExpressions(), hasEntry("endDate", "${start_of_today}"));
+		assertThat(command.getUserEnteredParams(), not(hasKey("endDate")));
+		assertThat(command.getExpressions(), not(hasKey("endDate")));
 		assertThat(command.getUserEnteredParams(), hasEntry("startDate", (Object) fixedDate));
 		assertThat(command.getUserEnteredParams(), hasEntry("label", (Object) "${start_of_today}"));
-		assertThat(command.getExpressions(), not(hasKey("startDate")));
-		assertThat(command.getExpressions(), not(hasKey("label")));
 	}
 
 	@Test
-	public void validate_shouldAcceptARequiredParameterWhoseExpressionDefaultIsOffered() throws Exception {
-		CommandObject command = newRunForm(new Parameter("endDate", "End date", Date.class, null, "${start_of_today}"));
-		BindException errors = new BindException(command, "command");
-
-		controller.validate(command, errors);
+	public void validate_shouldNotRequireARequiredParameterWithAnExpressionDefault() throws Exception {
+		BindException errors = validate(new Parameter("endDate", "End date", Date.class, null, "${start_of_today}"));
 
 		assertThat(errors.hasFieldErrors("userEnteredParams[endDate]"), is(false));
-		assertThat(errors.hasFieldErrors("expressions[endDate]"), is(false));
 	}
 
 	@Test
-	public void validate_shouldRequireARequiredParameterTheUserLeftEmpty() throws Exception {
-		CommandObject command = newRunForm(new Parameter("endDate", "End date", Date.class, null, "${start_of_today}"));
-		command.getExpressions().put("endDate", "");
-		BindException errors = new BindException(command, "command");
-
-		controller.validate(command, errors);
-
-		assertThat(errors.hasFieldErrors("userEnteredParams[endDate]"), is(true));
+	public void validate_shouldRequireARequiredParameterWithAFixedOrTextDefault() throws Exception {
+		assertThat(validate(new Parameter("startDate", "Start date", Date.class, null, fixedDate))
+		        .hasFieldErrors("userEnteredParams[startDate]"), is(true));
+		assertThat(validate(new Parameter("label", "Label", String.class, null, "${start_of_today}"))
+		        .hasFieldErrors("userEnteredParams[label]"), is(true));
 	}
 
 	@Test
-	public void onSubmit_shouldMapAnOfferedExpressionDefaultToItsExpression() throws Exception {
+	public void onSubmit_shouldLeaveABlankExpressionDefaultToTheEvaluation() throws Exception {
 		CommandObject command = spy(newRunForm(new Parameter("endDate", "End date", Date.class, null, "${start_of_today}")));
 
-		Map<String, Object> mappings = submit(command);
-
-		assertThat(mappings, hasEntry("endDate", (Object) "${start_of_today}"));
+		assertThat(submit(command), not(hasKey("endDate")));
 	}
 
 	private CommandObject newRunForm(Parameter... parameters) throws Exception {
@@ -120,6 +110,18 @@ public class RunReportFormControllerTest {
 		HttpServletRequest request = mock(HttpServletRequest.class);
 		when(request.getParameter("reportId")).thenReturn(reportDefinition.getUuid());
 		return (CommandObject) controller.formBackingObject(request);
+	}
+
+	private BindException validate(Parameter parameter) {
+		ReportDefinition reportDefinition = new ReportDefinition();
+		reportDefinition.addParameter(parameter);
+		CommandObject command = controller.new CommandObject();
+		command.setReportDefinition(reportDefinition);
+		BindException errors = new BindException(command, "command");
+
+		controller.validate(command, errors);
+
+		return errors;
 	}
 
 	private Map<String, Object> submit(CommandObject command) throws Exception {
