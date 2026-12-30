@@ -13,6 +13,7 @@ import org.apache.commons.io.FileUtils;
 import org.junit.Assert;
 import org.junit.Before;
 import org.junit.Test;
+import org.openmrs.Location;
 import org.openmrs.api.context.Context;
 import org.openmrs.module.reporting.cohort.definition.GenderCohortDefinition;
 import org.openmrs.module.reporting.common.TestUtil;
@@ -45,7 +46,9 @@ import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Properties;
 import java.util.UUID;
 
@@ -627,5 +630,26 @@ public class ReportServiceTest extends BaseModuleContextSensitiveTest {
 		cal.clear();
 		cal.set(year, month, day, hour, minute, second);
 		return cal.getTime();
+	}
+
+	@Test
+	public void queueReport_shouldQueueARequestThatMapsAParameterToNull() throws Exception {
+		ReportDefinition def = new ReportDefinition();
+		def.setName("Optional location");
+		def.addParameter(new Parameter("location", "Location", Location.class, null, null, null, false));
+		Context.getService(ReportDefinitionService.class).saveDefinition(def);
+		Map<String, Object> mappings = new HashMap<String, Object>();
+		mappings.put("location", null);
+		RenderingMode mode = new RenderingMode(new CsvReportRenderer(), "CSV", null, 100);
+		ReportRequest request = new ReportRequest(new Mapped<ReportDefinition>(def, mappings), null, mode, Priority.NORMAL, null);
+
+		ReportService service = Context.getService(ReportService.class);
+		service.queueReport(request);
+		Context.flushSession();
+		Context.clearSession();
+
+		ReportRequest saved = service.getReportRequestByUuid(request.getUuid());
+		assertTrue(saved.getReportDefinition().getParameterMappings().containsKey("location"));
+		assertNull(saved.getReportDefinition().getParameterMappings().get("location"));
 	}
 }
